@@ -58,9 +58,11 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-
 public class NoFall extends Module {
-    private static final double BOAT_INTERACTION_REACH = 5.0;
+    private static final double BOAT_SEARCH_RADIUS = 6.0;
+    private static final double BOAT_SEARCH_VERTICAL_RADIUS = 4.0;
+    private static final double BOAT_SEARCH_RADIUS_SQUARED = BOAT_SEARCH_RADIUS * BOAT_SEARCH_RADIUS;
+    private static final double MINIMUM_BOAT_CLUTCH_FALL_DISTANCE = 3.0;
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
@@ -365,8 +367,8 @@ public class NoFall extends Module {
                     // Query loaded entities around the placement point. The render list can omit
                     // loaded entities which are outside the current render distance or frustum.
                     AABB searchBox = new AABB(
-                        boatTarget.x - 6, boatTarget.y - 4, boatTarget.z - 6,
-                        boatTarget.x + 6, boatTarget.y + 4, boatTarget.z + 6
+                        boatTarget.x - BOAT_SEARCH_RADIUS, boatTarget.y - BOAT_SEARCH_VERTICAL_RADIUS, boatTarget.z - BOAT_SEARCH_RADIUS,
+                        boatTarget.x + BOAT_SEARCH_RADIUS, boatTarget.y + BOAT_SEARCH_VERTICAL_RADIUS, boatTarget.z + BOAT_SEARCH_RADIUS
                     );
 
                     AbstractBoat closestBoat = null;
@@ -376,7 +378,7 @@ public class NoFall extends Module {
                         candidate -> candidate instanceof AbstractBoat boat && boat.isAlive() && boat.getPassengers().isEmpty())) {
                         AbstractBoat boat = (AbstractBoat) entity;
                         double targetDistance = boat.position().distanceToSqr(boatTarget);
-                        if (targetDistance > 36 || targetDistance >= closestDistance) continue;
+                        if (targetDistance > BOAT_SEARCH_RADIUS_SQUARED || targetDistance >= closestDistance) continue;
 
                         closestBoat = boat;
                         closestDistance = targetDistance;
@@ -424,7 +426,7 @@ public class NoFall extends Module {
         Vec3 aim = getBoatAim(landing);
         double projectedFallDistance = mc.player.fallDistance
             + Math.max(0, mc.player.getY() - landing.getLocation().y());
-        if (projectedFallDistance <= 3.0) return;
+        if (projectedFallDistance <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE) return;
 
         ClientLevel world = mc.level;
         double yaw = Rotations.getYaw(aim);
@@ -446,7 +448,7 @@ public class NoFall extends Module {
             Vec3 currentAim = getBoatAim(currentLanding);
             double currentFallDistance = mc.player.fallDistance
                 + Math.max(0, mc.player.getY() - currentLanding.getLocation().y());
-            if (currentFallDistance <= 3.0 || !isWithinBoatReach(currentAim)) return;
+            if (currentFallDistance <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE || !isWithinBoatReach(currentAim)) return;
 
             // When rotation is enabled, Rotations has already aimed the player and camera before
             // this callback. Otherwise, temporarily aim only for the item raycast and restore view.
@@ -458,7 +460,7 @@ public class NoFall extends Module {
             }
 
             try {
-                HitResult viewHit = mc.player.pick(BOAT_INTERACTION_REACH, 1.0F, true);
+                HitResult viewHit = mc.player.pick(getBoatInteractionReach(), 1.0F, true);
                 if (!(viewHit instanceof BlockHitResult blockHit)
                     || blockHit.getDirection() != Direction.UP
                     || !blockHit.getBlockPos().equals(currentLanding.getBlockPos())) return;
@@ -502,8 +504,13 @@ public class NoFall extends Module {
         return Math.min(20, Math.max(6, 4 + (Math.max(0, ping) + 49) / 50));
     }
 
+    private double getBoatInteractionReach() {
+        return mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+    }
+
     private boolean isWithinBoatReach(Vec3 pos) {
-        return mc.player.getEyePosition().distanceToSqr(pos) <= BOAT_INTERACTION_REACH * BOAT_INTERACTION_REACH;
+        double reach = getBoatInteractionReach();
+        return mc.player.getEyePosition().distanceToSqr(pos) <= reach * reach;
     }
 
     private InteractionResult useBoatItem(FindItemResult found) {
