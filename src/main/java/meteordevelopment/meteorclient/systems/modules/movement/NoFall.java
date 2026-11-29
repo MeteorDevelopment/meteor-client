@@ -200,13 +200,11 @@ public class NoFall extends Module {
         boatTarget = null;
         boatCooldown = 0;
         boatSpawned = false;
-        placementSequence = -1;
         usingPlacementItem = false;
         collecting = false;
         boatClutchEntityId = -1;
         boatDismountSent = false;
         boatDismountTimer = 0;
-        usingBoat = false;
     }
 
     @EventHandler
