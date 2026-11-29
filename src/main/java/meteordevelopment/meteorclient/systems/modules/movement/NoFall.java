@@ -34,7 +34,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.tags.FluidTags;
@@ -49,6 +49,7 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -394,11 +395,14 @@ public class NoFall extends Module {
 
                 // Keep client prediction and server state in sync while mounting chest boats.
                 boolean wasSneaking = mc.player.isShiftKeyDown();
+                Input previousInput = mc.player.input.keyPresses;
                 if (wasSneaking) {
                     mc.player.setShiftKeyDown(false);
-                    mc.player.connection.send(new ServerboundPlayerCommandPacket(
-                        mc.player, ServerboundPlayerCommandPacket.Action.RELEASE_SHIFT_KEY
-                    ));
+                    Input releasedInput = new Input(
+                        previousInput.forward(), previousInput.backward(), previousInput.left(),
+                        previousInput.right(), previousInput.jump(), false, previousInput.sprint()
+                    );
+                    mc.player.connection.send(new ServerboundPlayerInputPacket(releasedInput));
                 }
 
                 try {
@@ -407,9 +411,11 @@ public class NoFall extends Module {
                 } finally {
                     if (wasSneaking) {
                         mc.player.setShiftKeyDown(true);
-                        mc.player.connection.send(new ServerboundPlayerCommandPacket(
-                            mc.player, ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY
-                        ));
+                        Input restoredInput = new Input(
+                            previousInput.forward(), previousInput.backward(), previousInput.left(),
+                            previousInput.right(), previousInput.jump(), true, previousInput.sprint()
+                        );
+                        mc.player.connection.send(new ServerboundPlayerInputPacket(restoredInput));
                     }
                 }
 
