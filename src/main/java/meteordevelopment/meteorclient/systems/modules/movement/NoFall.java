@@ -393,6 +393,9 @@ public class NoFall extends Module {
                     boatTimer = 0;
                 }
 
+                EntityHitResult hit = new EntityHitResult(closestBoat, closestBoat.getBoundingBox().getCenter());
+                if (!isWithinBoatInteractionRange(hit)) return;
+
                 // Keep client prediction and server state in sync while mounting chest boats.
                 boolean wasSneaking = mc.player.isShiftKeyDown();
                 Input previousInput = mc.player.input.keyPresses;
@@ -406,7 +409,6 @@ public class NoFall extends Module {
                 }
 
                 try {
-                    EntityHitResult hit = new EntityHitResult(closestBoat, closestBoat.getBoundingBox().getCenter());
                     mc.gameMode.interact(mc.player, closestBoat, hit, InteractionHand.MAIN_HAND);
                 } finally {
                     if (wasSneaking) {
@@ -577,6 +579,11 @@ public class NoFall extends Module {
 
     private double getBoatInteractionReach() {
         return mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+    }
+
+    private boolean isWithinBoatInteractionRange(EntityHitResult hit) {
+        double reach = mc.player.entityInteractionRange();
+        return hit.getLocation().distanceToSqr(mc.player.getEyePosition(1.0f)) <= reach * reach;
     }
 
     private boolean isWithinBoatReach(Vec3 pos) {
