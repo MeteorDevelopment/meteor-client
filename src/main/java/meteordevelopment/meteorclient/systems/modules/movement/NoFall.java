@@ -143,17 +143,14 @@ public class NoFall extends Module {
     private BlockPos targetPos;
     private PlacedItem recoveryItem;
     private int timer, settledTicks;
-    private boolean usingBucket, collecting;
-    private boolean usingBoat;
+    private boolean usingPlacementItem, collecting;
     private boolean boatSpawned;
-    private int boatUseSequence = -1;
     private Runnable pendingPlacementUse;
     private int placementSequence = -1;
     private int pickupSequence = -1;
     private int acknowledgedSequence = -1;
     private boolean prePathManagerNoFall;
     private Vec3 boatTarget;
-    private int boatTimer;
     private int boatCooldown;
     private int boatClutchEntityId = -1;
     private boolean boatDismountSent;
@@ -201,10 +198,11 @@ public class NoFall extends Module {
         pickupSequence = -1;
         pendingPlacementUse = null;
         boatTarget = null;
-        boatTimer = 0;
         boatCooldown = 0;
         boatSpawned = false;
-        boatUseSequence = -1;
+        placementSequence = -1;
+        usingPlacementItem = false;
+        collecting = false;
         boatClutchEntityId = -1;
         boatDismountSent = false;
         boatDismountTimer = 0;
@@ -231,17 +229,13 @@ public class NoFall extends Module {
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (usingBucket) {
+        if (usingPlacementItem) {
             int sequence = event.packet instanceof ServerboundUseItemPacket packet ? packet.sequence()
                 : event.packet instanceof ServerboundUseItemOnPacket packet ? packet.sequence() : -1;
             if (sequence >= 0) {
                 if (collecting) pickupSequence = sequence;
                 else placementSequence = sequence;
             }
-        }
-
-        if (usingBoat && event.packet instanceof ServerboundUseItemPacket packet) {
-            boatUseSequence = packet.sequence();
         }
 
         if (mc.player == null || mc.player.getAbilities().instabuild
@@ -360,10 +354,40 @@ public class NoFall extends Module {
         }
     }
 
+    private AbstractBoat findClosestBoat(Vec3 target) {
+        AABB searchBox = new AABB(
+            target.x - BOAT_SEARCH_RADIUS, target.y - BOAT_SEARCH_VERTICAL_RADIUS, target.z - BOAT_SEARCH_RADIUS,
+            target.x + BOAT_SEARCH_RADIUS, target.y + BOAT_SEARCH_VERTICAL_RADIUS, target.z + BOAT_SEARCH_RADIUS
+        );
+
+        AbstractBoat closestBoat = null;
+        double closestDistance = Double.MAX_VALUE;
+
+        for (Entity entity : mc.level.getEntities(mc.player, searchBox,
+            candidate -> candidate instanceof AbstractBoat boat && boat.isAlive() && boat.getPassengers().isEmpty())) {
+            AbstractBoat boat = (AbstractBoat) entity;
+            double distance = boat.position().distanceToSqr(target);
+            if (distance > BOAT_SEARCH_RADIUS_SQUARED || distance >= closestDistance) continue;
+
+            closestBoat = boat;
+            closestDistance = distance;
+        }
+
+        return closestBoat;
+    }
+
+    private void sendShiftInput(Input input, boolean shift) {
+        Input updatedInput = new Input(
+            input.forward(), input.backward(), input.left(), input.right(),
+            input.jump(), shift, input.sprint()
+        );
+        mc.player.connection.send(new ServerboundPlayerInputPacket(updatedInput));
+    }
+
     private void tickBoatClutch() {
         if (mc.player.isPassenger()) {
             boatTarget = null;
-            boatTimer = 0;
+            timer = 0;
             boatCooldown = 0;
             boatSpawned = false;
 
@@ -371,12 +395,7 @@ public class NoFall extends Module {
             if (mc.player.getVehicle() instanceof AbstractBoat boat && boat.getId() == boatClutchEntityId) {
                 if (boat.onGround() && boat.getDeltaMovement().y() >= -0.01) {
                     if (!boatDismountSent || ++boatDismountTimer >= 5) {
-                        Input previousInput = mc.player.input.keyPresses;
-                        Input dismountInput = new Input(
-                            previousInput.forward(), previousInput.backward(), previousInput.left(),
-                            previousInput.right(), previousInput.jump(), true, previousInput.sprint()
-                        );
-                        mc.player.connection.send(new ServerboundPlayerInputPacket(dismountInput));
+                        sendShiftInput(mc.player.input.keyPresses, true);
                         boatDismountSent = true;
                         boatDismountTimer = 0;
                     }
@@ -394,33 +413,17 @@ public class NoFall extends Module {
         boatDismountTimer = 0;
 
         if (boatTarget != null) {
-            boatTimer++;
+            timer++;
 
             // Check for a server-spawned boat before consuming the matching sequence ack.
             // The client-side SUCCESS result only means the use packet was queued.
-            AABB searchBox = new AABB(
-                boatTarget.x - BOAT_SEARCH_RADIUS, boatTarget.y - BOAT_SEARCH_VERTICAL_RADIUS, boatTarget.z - BOAT_SEARCH_RADIUS,
-                boatTarget.x + BOAT_SEARCH_RADIUS, boatTarget.y + BOAT_SEARCH_VERTICAL_RADIUS, boatTarget.z + BOAT_SEARCH_RADIUS
-            );
-
-            AbstractBoat closestBoat = null;
-            double closestDistance = Double.MAX_VALUE;
-
-            for (Entity entity : mc.level.getEntities(mc.player, searchBox,
-                candidate -> candidate instanceof AbstractBoat boat && boat.isAlive() && boat.getPassengers().isEmpty())) {
-                AbstractBoat boat = (AbstractBoat) entity;
-                double targetDistance = boat.position().distanceToSqr(boatTarget);
-                if (targetDistance > BOAT_SEARCH_RADIUS_SQUARED || targetDistance >= closestDistance) continue;
-
-                closestBoat = boat;
-                closestDistance = targetDistance;
-            }
+            AbstractBoat closestBoat = findClosestBoat(boatTarget);
 
             if (closestBoat != null) {
                 if (!boatSpawned) {
                     boatSpawned = true;
-                    boatUseSequence = -1;
-                    boatTimer = 0;
+                    placementSequence = -1;
+                    timer = 0;
                 }
 
                 EntityHitResult hit = new EntityHitResult(closestBoat, closestBoat.getBoundingBox().getCenter());
@@ -431,11 +434,7 @@ public class NoFall extends Module {
                 Input previousInput = mc.player.input.keyPresses;
                 if (wasSneaking) {
                     mc.player.setShiftKeyDown(false);
-                    Input releasedInput = new Input(
-                        previousInput.forward(), previousInput.backward(), previousInput.left(),
-                        previousInput.right(), previousInput.jump(), false, previousInput.sprint()
-                    );
-                    mc.player.connection.send(new ServerboundPlayerInputPacket(releasedInput));
+                    sendShiftInput(previousInput, false);
                 }
 
                 boatClutchEntityId = closestBoat.getId();
@@ -447,11 +446,7 @@ public class NoFall extends Module {
                 } finally {
                     if (wasSneaking) {
                         mc.player.setShiftKeyDown(true);
-                        Input restoredInput = new Input(
-                            previousInput.forward(), previousInput.backward(), previousInput.left(),
-                            previousInput.right(), previousInput.jump(), true, previousInput.sprint()
-                        );
-                        mc.player.connection.send(new ServerboundPlayerInputPacket(restoredInput));
+                        sendShiftInput(previousInput, true);
                     }
                 }
 
@@ -459,22 +454,22 @@ public class NoFall extends Module {
             }
 
             if (boatSpawned) {
-                if (boatTimer > Math.max(40, recoveryTimeout(PlayerUtils.getPing()))) {
+                if (timer > Math.max(40, recoveryTimeout(PlayerUtils.getPing()))) {
                     boatTarget = null;
-                    boatTimer = 0;
+                    timer = 0;
                     boatSpawned = false;
-                    boatUseSequence = -1;
+                    placementSequence = -1;
                     boatCooldown = 1;
                 } else {
                     return;
                 }
-            } else if (boatUseSequence >= 0 && acknowledgedSequence >= boatUseSequence
-                || boatTimer > boatSpawnTimeout(PlayerUtils.getPing())) {
+            } else if (placementSequence >= 0 && acknowledgedSequence >= placementSequence
+                || timer > boatSpawnTimeout(PlayerUtils.getPing())) {
                 // The server acknowledged the use but did not spawn a boat (or no ack arrived
                 // within the short fallback window). Permit another attempt without a 1s lockout.
                 boatTarget = null;
-                boatTimer = 0;
-                boatUseSequence = -1;
+                timer = 0;
+                placementSequence = -1;
                 boatCooldown = 1;
             } else {
                 return;
@@ -500,9 +495,7 @@ public class NoFall extends Module {
         Vec3 aim = getBoatAim(landing);
         if (aim == null) return;
 
-        double projectedFallDistance = mc.player.fallDistance
-            + Math.max(0, mc.player.getY() - landing.getLocation().y());
-        if (projectedFallDistance <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE) return;
+        if (getProjectedFallDistance(landing) <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE) return;
 
         ClientLevel world = mc.level;
         double yaw = Rotations.getYaw(aim);
@@ -524,9 +517,8 @@ public class NoFall extends Module {
             Vec3 currentAim = getBoatAim(currentLanding);
             if (currentAim == null) return;
 
-            double currentFallDistance = mc.player.fallDistance
-                + Math.max(0, mc.player.getY() - currentLanding.getLocation().y());
-            if (currentFallDistance <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE || !isWithinBoatReach(currentAim)) return;
+            if (getProjectedFallDistance(currentLanding) <= MINIMUM_BOAT_CLUTCH_FALL_DISTANCE
+                || !isWithinBoatReach(currentAim)) return;
 
             // When rotation is enabled, Rotations has already aimed the player and camera before
             // this callback. Otherwise, useItem snapshots the temporary yaw/pitch into its
@@ -552,11 +544,11 @@ public class NoFall extends Module {
                 InteractionResult result = useBoatItem(currentBoatItem);
                 if (result.consumesAction()) {
                     boatTarget = spawnPosition;
-                    boatTimer = 0;
+                    timer = 0;
                     boatCooldown = 0;
                     boatSpawned = false;
                 } else {
-                    boatUseSequence = -1;
+                    placementSequence = -1;
                     boatCooldown = 1;
                 }
             } finally {
@@ -615,6 +607,10 @@ public class NoFall extends Module {
         return mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
     }
 
+    private double getProjectedFallDistance(BlockHitResult landing) {
+        return mc.player.fallDistance + Math.max(0, mc.player.getY() - landing.getLocation().y());
+    }
+
     private boolean isWithinBoatInteractionRange(EntityHitResult hit) {
         double reach = mc.player.entityInteractionRange();
         return hit.getLocation().distanceToSqr(mc.player.getEyePosition(1.0f)) <= reach * reach;
@@ -635,12 +631,12 @@ public class NoFall extends Module {
             if (hand == InteractionHand.MAIN_HAND && !InvUtils.swap(found.slot(), false)) return InteractionResult.FAIL;
             if (!mc.player.getItemInHand(hand).is(ItemTags.BOATS)) return InteractionResult.FAIL;
 
-            usingBoat = true;
-            boatUseSequence = -1;
+            usingPlacementItem = true;
+            placementSequence = -1;
             try {
                 return mc.gameMode.useItem(mc.player, hand);
             } finally {
-                usingBoat = false;
+                usingPlacementItem = false;
             }
         } finally {
             if (hand == InteractionHand.MAIN_HAND) {
@@ -776,7 +772,7 @@ public class NoFall extends Module {
             mc.player.setXRot((float) Rotations.getPitch(aim));
             if (hand == InteractionHand.MAIN_HAND) mc.player.getInventory().setSelectedSlot(item.slot());
             if (!mc.player.getItemInHand(hand).is(pickup ? Items.BUCKET : placedItem.item)) return false;
-            usingBucket = true;
+            usingPlacementItem = true;
             collecting = pickup;
             if (pickup) pickupSequence = -1;
             else placementSequence = -1;
@@ -784,7 +780,7 @@ public class NoFall extends Module {
                 ? mc.gameMode.useItemOn(mc.player, hand, hit) : mc.gameMode.useItem(mc.player, hand);
             return result.consumesAction();
         } finally {
-            usingBucket = false;
+            usingPlacementItem = false;
             collecting = false;
             if (hand == InteractionHand.MAIN_HAND) {
                 mc.player.getInventory().setSelectedSlot(slot);
