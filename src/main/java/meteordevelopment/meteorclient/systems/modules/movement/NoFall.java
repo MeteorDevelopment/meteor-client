@@ -155,6 +155,9 @@ public class NoFall extends Module {
     private Vec3 boatTarget;
     private int boatTimer;
     private int boatCooldown;
+    private int boatClutchEntityId = -1;
+    private boolean boatDismountSent;
+    private int boatDismountTimer;
 
     public NoFall() {
         super(Categories.Movement, "no-fall", "Attempts to prevent you from taking fall damage.");
@@ -202,6 +205,9 @@ public class NoFall extends Module {
         boatCooldown = 0;
         boatSpawned = false;
         boatUseSequence = -1;
+        boatClutchEntityId = -1;
+        boatDismountSent = false;
+        boatDismountTimer = 0;
         usingBoat = false;
     }
 
@@ -360,8 +366,32 @@ public class NoFall extends Module {
             boatTimer = 0;
             boatCooldown = 0;
             boatSpawned = false;
+
+            // Only dismount from the boat spawned for this clutch, and wait until it has landed.
+            if (mc.player.getVehicle() instanceof AbstractBoat boat && boat.getId() == boatClutchEntityId) {
+                if (boat.onGround() && boat.getDeltaMovement().y() >= -0.01) {
+                    if (!boatDismountSent || ++boatDismountTimer >= 10) {
+                        Input previousInput = mc.player.input.keyPresses;
+                        Input dismountInput = new Input(
+                            previousInput.forward(), previousInput.backward(), previousInput.left(),
+                            previousInput.right(), previousInput.jump(), true, previousInput.sprint()
+                        );
+                        mc.player.connection.send(new ServerboundPlayerInputPacket(dismountInput));
+                        boatDismountSent = true;
+                        boatDismountTimer = 0;
+                    }
+                } else {
+                    boatDismountTimer = 0;
+                }
+            }
+
             return;
         }
+
+        // The server has processed the dismount (or the player left the boat manually).
+        boatClutchEntityId = -1;
+        boatDismountSent = false;
+        boatDismountTimer = 0;
 
         if (boatTarget != null) {
             boatTimer++;
@@ -407,6 +437,10 @@ public class NoFall extends Module {
                     );
                     mc.player.connection.send(new ServerboundPlayerInputPacket(releasedInput));
                 }
+
+                boatClutchEntityId = closestBoat.getId();
+                boatDismountSent = false;
+                boatDismountTimer = 0;
 
                 try {
                     mc.gameMode.interact(mc.player, closestBoat, hit, InteractionHand.MAIN_HAND);
