@@ -370,7 +370,7 @@ public class NoFall extends Module {
             // Only dismount from the boat spawned for this clutch, and wait until it has landed.
             if (mc.player.getVehicle() instanceof AbstractBoat boat && boat.getId() == boatClutchEntityId) {
                 if (boat.onGround() && boat.getDeltaMovement().y() >= -0.01) {
-                    if (!boatDismountSent || ++boatDismountTimer >= 10) {
+                    if (!boatDismountSent || ++boatDismountTimer >= 5) {
                         Input previousInput = mc.player.input.keyPresses;
                         Input dismountInput = new Input(
                             previousInput.forward(), previousInput.backward(), previousInput.left(),
