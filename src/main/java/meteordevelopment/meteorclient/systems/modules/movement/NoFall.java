@@ -60,6 +60,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
+
 public class NoFall extends Module {
     private static final double BOAT_SEARCH_RADIUS = 6.0;
     private static final double BOAT_WIDTH = 1.375;
@@ -352,26 +354,25 @@ public class NoFall extends Module {
         }
     }
 
+    private void resetBoatAttempt(int cooldown) {
+        boatTarget = null;
+        timer = 0;
+        placementSequence = -1;
+        boatSpawned = false;
+        boatCooldown = cooldown;
+    }
+
     private AbstractBoat findClosestBoat(Vec3 target) {
-        AABB searchBox = new AABB(
-            target.x - BOAT_SEARCH_RADIUS, target.y - BOAT_SEARCH_VERTICAL_RADIUS, target.z - BOAT_SEARCH_RADIUS,
-            target.x + BOAT_SEARCH_RADIUS, target.y + BOAT_SEARCH_VERTICAL_RADIUS, target.z + BOAT_SEARCH_RADIUS
+        AABB searchBox = AABB.ofSize(
+            target, BOAT_SEARCH_RADIUS * 2, BOAT_SEARCH_VERTICAL_RADIUS * 2, BOAT_SEARCH_RADIUS * 2
         );
 
-        AbstractBoat closestBoat = null;
-        double closestDistance = Double.MAX_VALUE;
-
-        for (Entity entity : mc.level.getEntities(mc.player, searchBox,
-            candidate -> candidate instanceof AbstractBoat boat && boat.isAlive() && boat.getPassengers().isEmpty())) {
-            AbstractBoat boat = (AbstractBoat) entity;
-            double distance = boat.position().distanceToSqr(target);
-            if (distance > BOAT_SEARCH_RADIUS_SQUARED || distance >= closestDistance) continue;
-
-            closestBoat = boat;
-            closestDistance = distance;
-        }
-
-        return closestBoat;
+        return mc.level.getEntitiesOfClass(AbstractBoat.class, searchBox,
+                boat -> boat.isAlive() && boat.getPassengers().isEmpty()
+                    && boat.position().distanceToSqr(target) <= BOAT_SEARCH_RADIUS_SQUARED)
+            .stream()
+            .min(Comparator.comparingDouble(boat -> boat.position().distanceToSqr(target)))
+            .orElse(null);
     }
 
     private void sendShiftInput(Input input, boolean shift) {
@@ -384,10 +385,7 @@ public class NoFall extends Module {
 
     private void tickBoatClutch() {
         if (mc.player.isPassenger()) {
-            boatTarget = null;
-            timer = 0;
-            boatCooldown = 0;
-            boatSpawned = false;
+            resetBoatAttempt(0);
 
             // Only dismount from the boat spawned for this clutch, and wait until it has landed.
             if (mc.player.getVehicle() instanceof AbstractBoat boat && boat.getId() == boatClutchEntityId) {
@@ -453,11 +451,7 @@ public class NoFall extends Module {
 
             if (boatSpawned) {
                 if (timer > Math.max(40, recoveryTimeout(PlayerUtils.getPing()))) {
-                    boatTarget = null;
-                    timer = 0;
-                    boatSpawned = false;
-                    placementSequence = -1;
-                    boatCooldown = 1;
+                    resetBoatAttempt(1);
                 } else {
                     return;
                 }
@@ -465,10 +459,7 @@ public class NoFall extends Module {
                 || timer > boatSpawnTimeout(PlayerUtils.getPing())) {
                 // The server acknowledged the use but did not spawn a boat (or no ack arrived
                 // within the short fallback window). Permit another attempt without a 1s lockout.
-                boatTarget = null;
-                timer = 0;
-                placementSequence = -1;
-                boatCooldown = 1;
+                resetBoatAttempt(1);
             } else {
                 return;
             }
