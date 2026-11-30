@@ -460,11 +460,29 @@ public class Scaffold extends Module {
         // Do not recycle support blocks while the player is inside Powder Snow (for example after sneaking).
         if (mc.player.isInPowderSnow) return;
 
-        BlockPos playerBlock = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());
-        if (!mc.level.getBlockState(playerBlock).is(Blocks.POWDER_SNOW)) return;
+        // While jumping or sprinting, the block directly below the player's feet may be air.
+        // Use the nearest tracked Powder Snow block as the progression anchor instead.
+        Vec3 playerPos = mc.player.position();
+        double interactionRange = mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+        double interactionRangeSquared = interactionRange * interactionRange;
 
-        // Only recycle blocks from earlier scaffold steps. Keep the current support block
-        // and all newer placements intact.
+        BlockPos playerBlock = null;
+        double playerBlockDistance = Double.MAX_VALUE;
+        for (BlockPos trackedBlock : powderSnowBlocks) {
+            if (!mc.level.getBlockState(trackedBlock).is(Blocks.POWDER_SNOW)) continue;
+
+            double distance = playerPos.distanceToSqr(Vec3.atCenterOf(trackedBlock));
+            if (distance < playerBlockDistance) {
+                playerBlockDistance = distance;
+                playerBlock = trackedBlock;
+            }
+        }
+
+        // Do not infer progress from a distant block if the player has left the scaffold.
+        if (playerBlock == null || playerBlockDistance > interactionRangeSquared) return;
+
+        // Only recycle blocks from earlier scaffold steps. Keep the nearest progression
+        // anchor, the protected support block, and all newer placements intact.
         boolean foundPlayerBlock = false;
         boolean hasEarlierBlocks = false;
 
@@ -472,7 +490,7 @@ public class Scaffold extends Module {
         if (!emptyBucket.found() || (!autoSwitch.get() && emptyBucket.getHand() == null)) return;
 
         Vec3 eyes = mc.player.getEyePosition();
-        double rangeSquared = Math.pow(mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE), 2);
+        double rangeSquared = interactionRangeSquared;
 
         BlockPos pickupTarget = null;
         BlockHitResult pickupHit = null;
