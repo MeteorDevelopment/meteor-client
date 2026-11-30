@@ -32,6 +32,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -52,6 +53,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public class Scaffold extends Module {
+    private static final int MAX_TRACKED_POWDER_SNOW_BLOCKS = 32;
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgRender = settings.createGroup("Render");
 
@@ -218,7 +220,7 @@ public class Scaffold extends Module {
     private ClientLevel powderSnowWorld;
     private PowderSnowAction pendingPowderSnowAction;
     private BlockPos pendingPowderSnowPos;
-    private int pendingPowderSnowSlot = -1;
+    private int pendingPowderSnowExpectedItemCountBefore;
     private Item pendingPowderSnowExpectedItem;
     private int pendingPowderSnowSequence = -1;
     private int pendingPowderSnowTicks;
@@ -251,7 +253,7 @@ public class Scaffold extends Module {
     private void clearPendingPowderSnowAction() {
         pendingPowderSnowAction = null;
         pendingPowderSnowPos = null;
-        pendingPowderSnowSlot = -1;
+        pendingPowderSnowExpectedItemCountBefore = 0;
         pendingPowderSnowExpectedItem = null;
         pendingPowderSnowSequence = -1;
         pendingPowderSnowTicks = 0;
@@ -283,6 +285,8 @@ public class Scaffold extends Module {
             if (pendingPowderSnowAction != null) return;
         }
 
+        if (usePowderSnow && !hasLeatherBoots()) return;
+
         if (onlyOnClick.get() && !mc.options.keyUse.isDown()) return;
 
         Vec3 vec = mc.player.position().add(mc.player.getDeltaMovement()).add(0, -0.75, 0);
@@ -305,7 +309,7 @@ public class Scaffold extends Module {
             }
             bp.set(pos.x, vec.y, pos.z);
         }
-        if (mc.options.keyShift.isDown() && !mc.options.keyJump.isDown() && mc.player.getY() + vec.y > -1) {
+        if (!usePowderSnow && mc.options.keyShift.isDown() && !mc.options.keyJump.isDown() && mc.player.getY() + vec.y > -1) {
             bp.setY(bp.getY() - 1);
         }
         if (bp.getY() >= mc.player.blockPosition().getY()) {
@@ -447,6 +451,9 @@ public class Scaffold extends Module {
     }
 
     private void collectPreviousPowderSnow() {
+        // Do not recycle support blocks while the player is inside Powder Snow (for example after sneaking).
+        if (mc.player.isInPowderSnow) return;
+
         BlockPos playerBlock = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());
         if (!mc.level.getBlockState(playerBlock).is(Blocks.POWDER_SNOW)) return;
 
@@ -531,8 +538,8 @@ public class Scaffold extends Module {
 
         pendingPowderSnowAction = action;
         pendingPowderSnowPos = pos.immutable();
-        pendingPowderSnowSlot = item.slot();
         pendingPowderSnowExpectedItem = mc.player.getAbilities().instabuild ? usedItem : resultItem;
+        pendingPowderSnowExpectedItemCountBefore = countInventoryItem(pendingPowderSnowExpectedItem);
         pendingPowderSnowSequence = -1;
         pendingPowderSnowTicks = 0;
 
@@ -595,8 +602,10 @@ public class Scaffold extends Module {
         boolean isPowderSnow = mc.level.getBlockState(pendingPowderSnowPos).is(Blocks.POWDER_SNOW);
         boolean worldConfirmed = pendingPowderSnowAction == PowderSnowAction.PLACE ? isPowderSnow : !isPowderSnow;
 
+        // Count the expected result across the whole inventory so moving items between slots
+        // while the server acknowledges the interaction cannot leave the action pending.
         boolean inventoryConfirmed = mc.player.getAbilities().instabuild
-            || getPowderSnowBucketStack(pendingPowderSnowSlot).is(pendingPowderSnowExpectedItem);
+            || countInventoryItem(pendingPowderSnowExpectedItem) > pendingPowderSnowExpectedItemCountBefore;
 
         if (acknowledged && worldConfirmed && inventoryConfirmed) {
             completePendingPowderSnowAction();
@@ -611,10 +620,29 @@ public class Scaffold extends Module {
         }
     }
 
-    private ItemStack getPowderSnowBucketStack(int slot) {
-        return slot == SlotUtils.OFFHAND
-            ? mc.player.getOffhandItem()
-            : mc.player.getInventory().getItem(slot);
+    private int countInventoryItem(Item item) {
+        int count = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            // Inventory includes the offhand at SlotUtils.OFFHAND; count it separately below.
+            if (i == SlotUtils.OFFHAND) continue;
+
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (stack.is(item)) count += stack.getCount();
+        }
+
+        ItemStack offhand = mc.player.getOffhandItem();
+        if (offhand.is(item)) count += offhand.getCount();
+        return count;
+    }
+
+    private boolean hasLeatherBoots() {
+        return mc.player.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS);
+    }
+
+    public boolean preventPowderSnowSneaking() {
+        if (!isActive() || !powderSnow.get() || mc.player == null || mc.level == null || !hasLeatherBoots()) return false;
+        return mc.player.isInPowderSnow
+            || mc.level.getBlockState(mc.player.blockPosition().below()).is(Blocks.POWDER_SNOW);
     }
 
     private void completePendingPowderSnowAction() {
@@ -622,7 +650,10 @@ public class Scaffold extends Module {
         PowderSnowAction action = pendingPowderSnowAction;
 
         if (action == PowderSnowAction.PLACE && mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
-            if (!powderSnowBlocks.contains(pos)) powderSnowBlocks.add(pos);
+            if (!powderSnowBlocks.contains(pos)) {
+                powderSnowBlocks.add(pos);
+                while (powderSnowBlocks.size() > MAX_TRACKED_POWDER_SNOW_BLOCKS) powderSnowBlocks.remove(0);
+            }
 
             if (render.get()) {
                 RenderUtils.renderTickingBlock(pos, sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);
