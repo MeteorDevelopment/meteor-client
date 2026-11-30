@@ -53,6 +53,8 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class Scaffold extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -218,6 +220,8 @@ public class Scaffold extends Module {
     }
 
     private final LinkedHashSet<BlockPos> powderSnowBlocks = new LinkedHashSet<>();
+    private final Map<BlockPos, Long> powderSnowPickupCooldowns = new HashMap<>();
+    private static final long POWDER_SNOW_PICKUP_COOLDOWN_TICKS = 6;
     private ClientLevel powderSnowWorld;
     private PowderSnowAction pendingPowderSnowAction;
     private BlockPos pendingPowderSnowPos;
@@ -246,6 +250,7 @@ public class Scaffold extends Module {
 
     private void resetPowderSnowState() {
         powderSnowBlocks.clear();
+        powderSnowPickupCooldowns.clear();
         clearPendingPowderSnowAction();
         acknowledgedSequence = -1;
         usingPowderSnowBucket = false;
@@ -297,9 +302,21 @@ public class Scaffold extends Module {
             Vec3 pos = mc.player.position();
             if (usePowderSnow) {
                 Vec3 velocity = mc.player.getDeltaMovement();
-                // Lead the target by the estimated action round-trip so fast movement does not outrun placement.
+                // Predict horizontal movement for the estimated action round-trip, stopping at collisions.
                 double leadTicks = 1.5 + Math.min(1.5, Math.max(0, PlayerUtils.getPing()) / 100.0);
-                pos = pos.add(velocity.x * leadTicks, 0, velocity.z * leadTicks);
+                AABB projectedBox = mc.player.getBoundingBox();
+                double projectedTicks = 0;
+                while (projectedTicks < leadTicks) {
+                    double stepTicks = Math.min(0.1, leadTicks - projectedTicks);
+                    double dx = velocity.x * stepTicks;
+                    double dz = velocity.z * stepTicks;
+                    AABB nextBox = projectedBox.move(dx, 0, dz);
+                    if (Streams.stream(mc.level.getBlockCollisions(mc.player, nextBox)).findAny().isPresent()) break;
+
+                    projectedBox = nextBox;
+                    pos = pos.add(dx, 0, dz);
+                    projectedTicks += stepTicks;
+                }
             }
             if (aheadDistance.get() != 0 && !towering() && !mc.level.getBlockState(mc.player.blockPosition().below()).getCollisionShape(mc.level, mc.player.blockPosition()).isEmpty()) {
                 Vec3 dir = Vec3.directionFromRotation(0, mc.player.getYRot()).multiply(aheadDistance.get(), 0, aheadDistance.get());
@@ -427,6 +444,7 @@ public class Scaffold extends Module {
         boolean targetReplaceable = !mc.player.isInWater()
             && !mc.level.getFluidState(target).is(FluidTags.WATER)
             && !mc.level.getBlockState(target).is(Blocks.POWDER_SNOW)
+            && !isPowderSnowPickupCoolingDown(target)
             && mc.level.getBlockState(target).canBeReplaced()
             && Level.isInSpawnableBounds(target);
         Direction placeSide = targetReplaceable ? BlockUtils.getPlaceSide(target) : null;
@@ -503,7 +521,8 @@ public class Scaffold extends Module {
                 break;
             }
             hasEarlierBlocks = true;
-            if (oldBlock.equals(protectedSupport) || !mc.level.getBlockState(oldBlock).is(Blocks.POWDER_SNOW)) continue;
+            if (oldBlock.equals(protectedSupport) || isPowderSnowPickupCoolingDown(oldBlock)
+                || !mc.level.getBlockState(oldBlock).is(Blocks.POWDER_SNOW)) continue;
 
             Vec3 center = Vec3.atCenterOf(oldBlock);
             for (int face = -1; face < directions.length; face++) {
@@ -533,6 +552,16 @@ public class Scaffold extends Module {
             // Aim at the visible hit point, not the block center, so vertical targets can be picked up.
             usePowderSnowBucket(emptyBucket, PowderSnowAction.PICKUP, pickupTarget, pickupHit);
         }
+    }
+
+    private boolean isPowderSnowPickupCoolingDown(BlockPos pos) {
+        Long cooldownUntil = powderSnowPickupCooldowns.get(pos);
+        if (cooldownUntil == null) return false;
+        if (mc.level.getGameTime() >= cooldownUntil) {
+            powderSnowPickupCooldowns.remove(pos);
+            return false;
+        }
+        return true;
     }
 
     private void pruneTrackedPowderSnowBlocks() {
@@ -697,6 +726,8 @@ public class Scaffold extends Module {
             }
         } else if (action == PowderSnowAction.PICKUP && !mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
             powderSnowBlocks.remove(pos);
+            // Give the server a few ticks to settle before this position can be reused.
+            powderSnowPickupCooldowns.put(pos, mc.level.getGameTime() + POWDER_SNOW_PICKUP_COOLDOWN_TICKS);
         }
 
         clearPendingPowderSnowAction();
