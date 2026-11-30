@@ -99,6 +99,20 @@ public class EntityUtils {
         return playerListEntry.getLatency();
     }
 
+    /**
+     * Conservative bot heuristic based on player-list latency and entity age.
+     * This is not authoritative; callers should expose it as an optional filter.
+     */
+    public static boolean isLikelyBot(Player player) {
+        if (player == null || mc.getConnection() == null) return false;
+
+        PlayerInfo info = mc.getConnection().getPlayerInfo(player.getUUID());
+        // Missing player-list data is not enough evidence to classify a player as a bot.
+        if (info == null) return false;
+
+        return player.tickCount < 5 && info.getLatency() <= 1;
+    }
+
     public static GameType getGameMode(Player player) {
         if (player == null) return null;
         PlayerInfo playerListEntry = mc.getConnection().getPlayerInfo(player.getUUID());

@@ -16,6 +16,7 @@ import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
+import meteordevelopment.meteorclient.utils.player.PredictionUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.world.entity.Entity;
@@ -138,8 +139,10 @@ public class BowAimbot extends Module {
         // Velocity based on bow charge.
         float velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
 
-        // Positions
-        Vec3 pos = target.position();
+        // Estimate projectile travel time and lead the target using shared trajectory prediction.
+        double distance = mc.player.distanceTo(target);
+        int flightTicks = Math.max(1, (int) Math.ceil(distance / Math.max(velocity * 3.0, 0.1)));
+        Vec3 pos = PredictionUtils.predictPosition(target, flightTicks);
 
         double relativeX = pos.x - mc.player.getX();
         double relativeY = pos.y + (target.getBbHeight() / 2) - mc.player.getEyeY();
@@ -154,10 +157,11 @@ public class BowAimbot extends Module {
 
         // Set player rotation
         if (Float.isNaN(pitch)) {
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target));
+                        Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target), null);
         } else {
-            Rotations.rotate(Rotations.getYaw(new Vec3(pos.x, pos.y, pos.z)), pitch);
+            Rotations.rotateGcd(Rotations.getYaw(new Vec3(pos.x, pos.y, pos.z)), pitch, null);
         }
+        
     }
 
     @Override

@@ -25,6 +25,7 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.player.PredictionUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
@@ -250,7 +251,7 @@ public class NoFall extends Module {
 
                 ((IVec3) mc.player.getDeltaMovement()).meteor$setY(preY);
             };
-            if (rotate.get()) Rotations.rotate(mc.player.getYRot(), 90, Integer.MAX_VALUE, place);
+            if (rotate.get()) Rotations.rotateGcd(mc.player.getYRot(), 90, Integer.MAX_VALUE, place);
             else place.run();
         }
     }
@@ -363,8 +364,7 @@ public class NoFall extends Module {
         // Simulate only the nearby landing window, without changing the player's movement.
         for (int tick = 0; tick < 8; tick++) {
             velocity = velocity.add(acceleration);
-            Vec3 movement = Entity.collideBoundingBox(mc.player, velocity, box, mc.level,
-                mc.level.getEntityCollisions(mc.player, box.expandTowards(velocity)));
+            Vec3 movement = PredictionUtils.collide(mc.player, velocity, box);
             Vec3 next = pos.add(movement);
             BlockHitResult path = mc.level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
             if (path.getType() == HitResult.Type.BLOCK && mc.level.getFluidState(path.getBlockPos()).is(FluidTags.WATER)) return null;
@@ -426,10 +426,17 @@ public class NoFall extends Module {
         // Use reachable water before falling again, rather than waiting until after movement.
         boolean useNow = pickup || isWithinPlaceReach(hit.getLocation());
         Vec3 aim = pickup ? Vec3.atCenterOf(hit.getBlockPos()) : hit.getLocation();
-        if (rotate.get()) Rotations.rotate(Rotations.getYaw(aim), Rotations.getPitch(aim),
-            Integer.MAX_VALUE, true, useNow ? null : use);
-        else if (!useNow) pendingBucketUse = use;
-        if (useNow) use.run();
+        if (rotate.get()) {
+            // Preserve the original timing: reachable uses happen immediately; otherwise
+            // the rotation callback performs the use once the requested rotation is sent.
+            Rotations.rotateGcd(Rotations.getYaw(aim), Rotations.getPitch(aim), Integer.MAX_VALUE, true, useNow ? null : use);
+        }
+
+        if (useNow) {
+            use.run();
+        } else if (!rotate.get()) {
+            pendingBucketUse = use;
+        }
     }
 
     private boolean useBucket(FindItemResult item, BlockHitResult hit, PlacedItem placedItem, boolean pickup, Vec3 aim) {

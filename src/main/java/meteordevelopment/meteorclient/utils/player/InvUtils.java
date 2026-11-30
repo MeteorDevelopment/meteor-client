@@ -156,6 +156,37 @@ public class InvUtils {
         return true;
     }
 
+    /** Runs an action with a temporary hotbar selection without changing an existing deferred swap-back. */
+    public static boolean withSlot(int slot, Runnable action) {
+        if (mc.player == null || mc.gameMode == null || slot < 0 || slot > 8 || action == null) return false;
+
+        var player = mc.player;
+        var gameMode = mc.gameMode;
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        int savedPreviousSlot = previousSlot;
+        boolean changedSlot = selectedSlot != slot;
+
+        try {
+            if (changedSlot) {
+                player.getInventory().setSelectedSlot(slot);
+                ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+            }
+
+            action.run();
+        } finally {
+            try {
+                if (changedSlot) {
+                    player.getInventory().setSelectedSlot(selectedSlot);
+                    ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                }
+            } finally {
+                previousSlot = savedPreviousSlot;
+            }
+        }
+
+        return true;
+    }
+
     public static boolean swapBack() {
         if (previousSlot == -1) return false;
 

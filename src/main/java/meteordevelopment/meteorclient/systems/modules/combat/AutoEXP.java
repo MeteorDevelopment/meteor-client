@@ -124,15 +124,16 @@ public class AutoEXP extends Module {
                 if (!exp.isHotbar() && !exp.isOffhand()) {
                     if (!replenish.get()) return;
                     InvUtils.move().from(exp.slot()).toHotbar(slot.get() - 1);
+                    exp = InvUtils.findInHotbar(Items.EXPERIENCE_BOTTLE);
+                    if (!exp.found()) return;
                 }
 
-                Rotations.rotate(mc.player.getYRot(), 90, () -> {
-                    if (exp.getHand() != null) {
-                        mc.gameMode.useItem(mc.player, exp.getHand());
+                FindItemResult expResult = exp;
+                Rotations.rotateGcd(mc.player.getYRot(), 90, () -> {
+                    if (expResult.getHand() != null) {
+                        mc.gameMode.useItem(mc.player, expResult.getHand());
                     } else {
-                        InvUtils.swap(exp.slot(), true);
-                        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                        InvUtils.swapBack();
+                        InvUtils.withSlot(expResult.slot(), () -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
                     }
                 });
             }

@@ -17,6 +17,7 @@ import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
+import meteordevelopment.meteorclient.utils.player.PredictionUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockIterator;
@@ -303,7 +304,7 @@ public class HoleFiller extends Module {
             int placedCount = 0;
             for (Hole hole : holes) {
                 if (placedCount >= blocksPerTick.get()) continue;
-                if (BlockUtils.place(hole.blockPos, block, rotate.get(), 10, swing.get(), true)) placedCount++;
+                if (BlockUtils.placeGcd(hole.blockPos, block, rotate.get(), 10, swing.get(), true)) placedCount++;
             }
 
             timer = placeDelay.get();
@@ -387,12 +388,19 @@ public class HoleFiller extends Module {
     private boolean isCloseToHolePos(Player target, BlockPos blockPos) {
         Vec3 pos = target.position();
 
-        // Prediction mode via target's movement delta
+        // Use collision-aware trajectory prediction in the air; retain the existing
+        // linear estimate on ground where gravity should not pull the target downward.
         if (predictMovement.get()) {
-            double dx = target.getX() - target.xo;
-            double dy = target.getY() - target.yo;
-            double dz = target.getZ() - target.zo;
-            pos = pos.add(dx * ticksToPredict.get(), dy * ticksToPredict.get(), dz * ticksToPredict.get());
+            int ticks = (int) Math.round(ticksToPredict.get());
+            if (!target.onGround() && ticks > 0) {
+                List<Vec3> predicted = PredictionUtils.predictWithCollisions(target, ticks);
+                if (!predicted.isEmpty()) pos = predicted.getLast();
+            } else if (target.onGround()) {
+                double dx = target.getX() - target.xo;
+                double dy = target.getY() - target.yo;
+                double dz = target.getZ() - target.zo;
+                pos = pos.add(dx * ticksToPredict.get(), dy * ticksToPredict.get(), dz * ticksToPredict.get());
+            }
         }
 
         double i = pos.x - (blockPos.getX() + 0.5);
