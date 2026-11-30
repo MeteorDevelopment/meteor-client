@@ -565,6 +565,9 @@ public class Scaffold extends Module {
     }
 
     private void pruneTrackedPowderSnowBlocks() {
+        long gameTime = mc.level.getGameTime();
+        powderSnowPickupCooldowns.values().removeIf(until -> gameTime >= until);
+
         // Keep entries for unloaded chunks: their blocks may still exist and become collectible
         // again when the player returns. Only discard stale positions in chunks we can inspect.
         Iterator<BlockPos> iterator = powderSnowBlocks.iterator();
