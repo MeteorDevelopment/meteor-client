@@ -676,9 +676,14 @@ public class NoFall extends Module {
         Vec3 acceleration = new Vec3(input.x * Math.cos(yaw) - input.z * Math.sin(yaw), 0,
             input.z * Math.cos(yaw) + input.x * Math.sin(yaw));
 
-        // Use the same short MLG look-ahead for every placement item. This gives
-        // rotation time to settle before the landing block enters interaction range.
-        int predictionTicks = mode.get() == Mode.Place ? 20 : 8;
+        // Boat placement needs enough lead time for rotation and the server round trip.
+        // Scale the look-ahead with fall speed and ping, while keeping it bounded so the
+        // predicted landing surface does not drift too far from the player's actual trajectory.
+        int predictionTicks = mode.get() != Mode.Place ? 8
+            : placedItem.get() == PlacedItem.Boat
+                ? Math.clamp(6 + (int) Math.ceil(Math.max(0, PlayerUtils.getPing()) / 50.0)
+                    + (int) Math.ceil(Math.abs(mc.player.getDeltaMovement().y) * 3.0), 8, 20)
+                : 20;
         for (int tick = 0; tick < predictionTicks; tick++) {
             velocity = velocity.add(acceleration);
             Vec3 movement = Entity.collideBoundingBox(mc.player, velocity, box, mc.level,
