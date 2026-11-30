@@ -6,25 +6,45 @@
 package meteordevelopment.meteorclient.systems.modules.movement;
 
 import com.google.common.collect.Streams;
+import meteordevelopment.meteorclient.events.game.GameLeftEvent;
+import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.ListMode;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
+import meteordevelopment.meteorclient.utils.player.Rotations;
+import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -94,16 +114,23 @@ public class Scaffold extends Module {
         .build()
     );
 
+    private final Setting<Boolean> powderSnow = sgGeneral.add(new BoolSetting.Builder()
+        .name("powder-snow")
+        .description("Uses Powder Snow Buckets to scaffold. Overrides Air Place and requires leather boots.")
+        .defaultValue(false)
+        .build()
+    );
+
     private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
         .name("rotate")
-        .description("Rotates towards the blocks being placed.")
+        .description("Uses silent server-side rotations for block placement and Powder Snow bucket interactions.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Boolean> airPlace = sgGeneral.add(new BoolSetting.Builder()
         .name("air-place")
-        .description("Allow air place. This also allows you to modify scaffold radius.")
+        .description("Allow air place. This also allows you to modify scaffold radius. Disabled while Powder Snow is enabled.")
         .defaultValue(false)
         .build()
     );
@@ -114,7 +141,7 @@ public class Scaffold extends Module {
         .defaultValue(0)
         .min(0)
         .sliderMax(1)
-        .visible(() -> !airPlace.get())
+        .visible(() -> !airPlace.get() || powderSnow.get())
         .build()
     );
 
@@ -124,7 +151,7 @@ public class Scaffold extends Module {
         .defaultValue(4)
         .min(0)
         .sliderMax(8)
-        .visible(() -> !airPlace.get())
+        .visible(() -> !airPlace.get() || powderSnow.get())
         .build()
     );
 
@@ -134,7 +161,7 @@ public class Scaffold extends Module {
         .defaultValue(0)
         .min(0)
         .max(6)
-        .visible(airPlace::get)
+        .visible(() -> airPlace.get() && !powderSnow.get())
         .build()
     );
 
@@ -143,7 +170,7 @@ public class Scaffold extends Module {
         .description("How many blocks to place in one tick.")
         .defaultValue(3)
         .min(1)
-        .visible(airPlace::get)
+        .visible(() -> airPlace.get() && !powderSnow.get())
         .build()
     );
 
@@ -182,20 +209,93 @@ public class Scaffold extends Module {
 
     private final BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
 
+    private enum PowderSnowAction {
+        PLACE,
+        PICKUP
+    }
+
+    private final List<BlockPos> powderSnowBlocks = new ArrayList<>();
+    private ClientLevel powderSnowWorld;
+    private PowderSnowAction pendingPowderSnowAction;
+    private BlockPos pendingPowderSnowPos;
+    private int pendingPowderSnowSlot = -1;
+    private Item pendingPowderSnowExpectedItem;
+    private int pendingPowderSnowSequence = -1;
+    private int pendingPowderSnowTicks;
+    private boolean usingPowderSnowBucket;
+    private int acknowledgedSequence = -1;
+
     public Scaffold() {
         super(Categories.Movement, "scaffold", "Automatically places blocks under you.");
     }
 
+    @Override
+    public void onActivate() {
+        resetPowderSnowState();
+        powderSnowWorld = mc.level;
+    }
+
+    @Override
+    public void onDeactivate() {
+        resetPowderSnowState();
+        powderSnowWorld = null;
+    }
+
+    private void resetPowderSnowState() {
+        powderSnowBlocks.clear();
+        clearPendingPowderSnowAction();
+        acknowledgedSequence = -1;
+        usingPowderSnowBucket = false;
+    }
+
+    private void clearPendingPowderSnowAction() {
+        pendingPowderSnowAction = null;
+        pendingPowderSnowPos = null;
+        pendingPowderSnowSlot = -1;
+        pendingPowderSnowExpectedItem = null;
+        pendingPowderSnowSequence = -1;
+        pendingPowderSnowTicks = 0;
+        usingPowderSnowBucket = false;
+    }
+
+    @EventHandler
+    private void onGameLeft(GameLeftEvent event) {
+        resetPowderSnowState();
+        powderSnowWorld = null;
+    }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
+        if (!Utils.canUpdate()) return;
+
+        boolean usePowderSnow = powderSnow.get();
+        boolean useAirPlace = airPlace.get() && !usePowderSnow;
+
+        if (powderSnowWorld != mc.level) {
+            resetPowderSnowState();
+            powderSnowWorld = mc.level;
+        }
+
+        // Do not start a second bucket action until the previous one is acknowledged.
+        if (pendingPowderSnowAction != null) {
+            updatePendingPowderSnowAction();
+            // Continue in this tick as soon as the server confirms the previous bucket action.
+            if (pendingPowderSnowAction != null) return;
+        }
+
         if (onlyOnClick.get() && !mc.options.keyUse.isDown()) return;
 
         Vec3 vec = mc.player.position().add(mc.player.getDeltaMovement()).add(0, -0.75, 0);
-        if (airPlace.get()) {
+        if (useAirPlace) {
             bp.set(vec.x(), vec.y(), vec.z());
         } else {
             Vec3 pos = mc.player.position();
+            if (usePowderSnow) {
+                Vec3 velocity = mc.player.getDeltaMovement();
+                // Lead the target by the estimated action round-trip so fast movement does not outrun placement.
+                double leadTicks = 1.5 + Math.min(1.5, Math.max(0, PlayerUtils.getPing()) / 100.0);
+                pos = pos.add(velocity.x * leadTicks, 0, velocity.z * leadTicks);
+            }
             if (aheadDistance.get() != 0 && !towering() && !mc.level.getBlockState(mc.player.blockPosition().below()).getCollisionShape(mc.level, mc.player.blockPosition()).isEmpty()) {
                 Vec3 dir = Vec3.directionFromRotation(0, mc.player.getYRot()).multiply(aheadDistance.get(), 0, aheadDistance.get());
                 if (mc.options.keyUp.isDown()) pos = pos.add(dir.x, 0, dir.z);
@@ -213,32 +313,63 @@ public class Scaffold extends Module {
         }
         BlockPos targetBlock = bp.immutable();
 
-        if (!airPlace.get() && (BlockUtils.getPlaceSide(bp) == null)) {
-            Vec3 pos = mc.player.position();
-            pos = pos.add(0, -0.98f, 0);
-            pos.add(mc.player.getDeltaMovement());
+        if (!useAirPlace && BlockUtils.getPlaceSide(bp) == null) {
+            double searchRange = placeRange.get();
+            Vec3 searchCenter = Vec3.atCenterOf(targetBlock);
 
-            List<BlockPos> blockPosArray = new ArrayList<>();
-            for (int x = (int) (mc.player.getX() - placeRange.get()); x < mc.player.getX() + placeRange.get(); x++) {
-                for (int z = (int) (mc.player.getZ() - placeRange.get()); z < mc.player.getZ() + placeRange.get(); z++) {
-                    for (int y = (int) Math.max(mc.level.getMinY(), mc.player.getY() - placeRange.get()); y < Math.min(mc.level.getHeight(), mc.player.getY() + placeRange.get()); y++) {
+            int minX = (int) Math.floor(searchCenter.x - searchRange);
+            int maxX = (int) Math.floor(searchCenter.x + searchRange);
+            int minY = Math.max(mc.level.getMinY(), (int) Math.floor(searchCenter.y - searchRange));
+            int maxY = Math.min(mc.level.getMaxY(), (int) Math.floor(searchCenter.y + searchRange));
+            int minZ = (int) Math.floor(searchCenter.z - searchRange);
+            int maxZ = (int) Math.floor(searchCenter.z + searchRange);
+
+            double interactionRange = mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+            double interactionRangeSquared = interactionRange * interactionRange;
+            Vec3 eyePos = mc.player.getEyePosition();
+
+            BlockPos closestBlock = null;
+            double closestDistance = Double.MAX_VALUE;
+
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    for (int y = minY; y <= maxY; y++) {
                         bp.set(x, y, z);
-                        if (BlockUtils.getPlaceSide(bp) == null) continue;
-                        if (!BlockUtils.canPlace(bp)) continue;
-                        if (mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(bp.relative(BlockUtils.getClosestPlaceSide(bp)))) > 36)
-                            continue;
-                        blockPosArray.add(bp.immutable());
+                        if (!Level.isInSpawnableBounds(bp)) continue;
+
+                        Direction placeSide = BlockUtils.getPlaceSide(bp);
+                        if (placeSide == null) continue;
+
+                        if (usePowderSnow) {
+                            if (!mc.level.getBlockState(bp).canBeReplaced()) continue;
+                        } else if (!BlockUtils.canPlace(bp)) continue;
+
+                        Vec3 hitPos = Vec3.atCenterOf(bp).add(
+                            placeSide.getStepX() * 0.5,
+                            placeSide.getStepY() * 0.5,
+                            placeSide.getStepZ() * 0.5
+                        );
+                        if (eyePos.distanceToSqr(hitPos) > interactionRangeSquared) continue;
+
+                        double distance = bp.distSqr(targetBlock);
+                        if (distance < closestDistance) {
+                            closestDistance = distance;
+                            closestBlock = bp.immutable();
+                        }
                     }
                 }
             }
-            if (blockPosArray.isEmpty()) return;
 
-            blockPosArray.sort(Comparator.comparingDouble(blockPos -> blockPos.distSqr(targetBlock)));
-
-            bp.set(blockPosArray.getFirst());
+            if (closestBlock == null) {
+                if (usePowderSnow) collectPreviousPowderSnow();
+                return;
+            }
+            bp.set(closestBlock);
         }
 
-        if (airPlace.get()) {
+        if (usePowderSnow) {
+            placePowderSnow(bp.immutable());
+        } else if (useAirPlace) {
             List<BlockPos> blocks = new ArrayList<>();
             for (int x = (int) (bp.getX() - radius.get()); x <= bp.getX() + radius.get(); x++) {
                 for (int z = (int) (bp.getZ() - radius.get()); z <= bp.getZ() + radius.get(); z++) {
@@ -266,22 +397,267 @@ public class Scaffold extends Module {
             place(bp);
         }
 
-        FindItemResult result = InvUtils.findInHotbar(itemStack -> validItem(itemStack, bp));
-        if (fastTower.get() && mc.options.keyJump.isDown() && !mc.options.keyShift.isDown() && result.found() && (autoSwitch.get() || result.getHand() != null)) {
-            Vec3 velocity = mc.player.getDeltaMovement();
-            AABB playerBox = mc.player.getBoundingBox();
-            if (Streams.stream(mc.level.getBlockCollisions(mc.player, playerBox.move(0, 1, 0))).toList().isEmpty()) {
-                // If there is no block above the player: move the player up, so he can place another block
-                if (whileMoving.get() || !PlayerUtils.isMoving()) {
-                    velocity = new Vec3(velocity.x, towerSpeed.get(), velocity.z);
+        if (!usePowderSnow && fastTower.get() && mc.options.keyJump.isDown() && !mc.options.keyShift.isDown()) {
+            FindItemResult result = InvUtils.findInHotbar(itemStack -> validItem(itemStack, bp));
+            if (result.found() && (autoSwitch.get() || result.getHand() != null)) {
+                Vec3 velocity = mc.player.getDeltaMovement();
+                AABB playerBox = mc.player.getBoundingBox();
+                if (Streams.stream(mc.level.getBlockCollisions(mc.player, playerBox.move(0, 1, 0))).toList().isEmpty()) {
+                    // If there is no block above the player: move the player up, so he can place another block
+                    if (whileMoving.get() || !PlayerUtils.isMoving()) {
+                        velocity = new Vec3(velocity.x, towerSpeed.get(), velocity.z);
+                    }
+                    mc.player.setDeltaMovement(velocity);
+                } else {
+                    // If there is a block above the player: move the player down, so he's on top of the placed block
+                    mc.player.setDeltaMovement(velocity.x, Math.ceil(mc.player.getY()) - mc.player.getY(), velocity.z);
+                    mc.player.setOnGround(true);
                 }
-                mc.player.setDeltaMovement(velocity);
-            } else {
-                // If there is a block above the player: move the player down, so he's on top of the placed block
-                mc.player.setDeltaMovement(velocity.x, Math.ceil(mc.player.getY()) - mc.player.getY(), velocity.z);
-                mc.player.setOnGround(true);
             }
         }
+    }
+
+    private void placePowderSnow(BlockPos target) {
+        powderSnowBlocks.removeIf(pos -> !mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW));
+
+        // Place the next block first. The bucket will be collected only after the player
+        // has moved onto a newer block from this scaffold sequence.
+        if (!mc.level.getBlockState(target).is(Blocks.POWDER_SNOW)
+            && mc.level.getBlockState(target).canBeReplaced()
+            && Level.isInSpawnableBounds(target)) {
+            FindItemResult snowBucket = InvUtils.findInHotbar(Items.POWDER_SNOW_BUCKET);
+            if (snowBucket.found() && (autoSwitch.get() || snowBucket.getHand() != null)) {
+                Direction side = BlockUtils.getPlaceSide(target);
+                if (side != null) {
+                    Vec3 hitPos = Vec3.atCenterOf(target).add(
+                        side.getStepX() * 0.5,
+                        side.getStepY() * 0.5,
+                        side.getStepZ() * 0.5
+                    );
+                    BlockHitResult hit = new BlockHitResult(hitPos, side.getOpposite(), target.relative(side), false);
+                    double interactionRange = mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+
+                    if (mc.player.getEyePosition().distanceToSqr(hitPos) <= interactionRange * interactionRange
+                        && usePowderSnowBucket(snowBucket, PowderSnowAction.PLACE, target, hit)) return;
+                }
+            }
+        }
+
+        collectPreviousPowderSnow();
+    }
+
+    private void collectPreviousPowderSnow() {
+        BlockPos playerBlock = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());
+        if (!mc.level.getBlockState(playerBlock).is(Blocks.POWDER_SNOW)) return;
+
+        // Only recycle blocks from earlier scaffold steps. Keep the current support block
+        // and all newer placements intact.
+        int playerBlockIndex = powderSnowBlocks.indexOf(playerBlock);
+        if (playerBlockIndex <= 0) return;
+
+        FindItemResult emptyBucket = InvUtils.findInHotbar(Items.BUCKET);
+        if (!emptyBucket.found() || (!autoSwitch.get() && emptyBucket.getHand() == null)) return;
+
+        Vec3 eyes = mc.player.getEyePosition();
+        double rangeSquared = Math.pow(mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE), 2);
+
+        BlockPos pickupTarget = null;
+        BlockHitResult pickupHit = null;
+        double closestDistance = Double.MAX_VALUE;
+
+        for (int i = 0; i < playerBlockIndex; i++) {
+            BlockPos oldBlock = powderSnowBlocks.get(i);
+            if (!mc.level.getBlockState(oldBlock).is(Blocks.POWDER_SNOW)) continue;
+
+            // Try the center and each face so blocks below the player are also reachable
+            // when their center is occluded but a side face is visible.
+            for (Direction direction : Direction.values()) {
+                Vec3 aim = Vec3.atCenterOf(oldBlock).add(
+                    direction.getStepX() * 0.499,
+                    direction.getStepY() * 0.499,
+                    direction.getStepZ() * 0.499
+                );
+                double distance = eyes.distanceToSqr(aim);
+                if (distance > rangeSquared || distance >= closestDistance) continue;
+
+                HitResult result = mc.level.clip(new ClipContext(
+                    eyes,
+                    aim,
+                    ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE,
+                    mc.player
+                ));
+                if (!(result instanceof BlockHitResult blockHit) || !blockHit.getBlockPos().equals(oldBlock)) continue;
+
+                closestDistance = distance;
+                pickupTarget = oldBlock;
+                pickupHit = blockHit;
+            }
+
+            Vec3 center = Vec3.atCenterOf(oldBlock);
+            double centerDistance = eyes.distanceToSqr(center);
+            if (centerDistance <= rangeSquared && centerDistance < closestDistance) {
+                HitResult result = mc.level.clip(new ClipContext(
+                    eyes,
+                    center,
+                    ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE,
+                    mc.player
+                ));
+                if (result instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(oldBlock)) {
+                    closestDistance = centerDistance;
+                    pickupTarget = oldBlock;
+                    pickupHit = blockHit;
+                }
+            }
+        }
+
+        if (pickupTarget != null) {
+            // Aim at the visible hit point, not the block center, so vertical targets can be picked up.
+            usePowderSnowBucket(emptyBucket, PowderSnowAction.PICKUP, pickupTarget, pickupHit);
+        }
+    }
+
+    private boolean usePowderSnowBucket(FindItemResult item, PowderSnowAction action, BlockPos pos, BlockHitResult hit) {
+        if (!item.found() || pendingPowderSnowAction != null) return false;
+
+        boolean pickup = action == PowderSnowAction.PICKUP;
+        Item usedItem = pickup ? Items.BUCKET : Items.POWDER_SNOW_BUCKET;
+        Item resultItem = pickup ? Items.POWDER_SNOW_BUCKET : Items.BUCKET;
+        InteractionHand hand = item.isOffhand() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+
+        ClientLevel world = mc.level;
+        Vec3 aim = pickup ? (hit == null ? Vec3.atCenterOf(pos) : hit.getLocation()) : hit.getLocation();
+
+        pendingPowderSnowAction = action;
+        pendingPowderSnowPos = pos.immutable();
+        pendingPowderSnowSlot = item.slot();
+        pendingPowderSnowExpectedItem = mc.player.getAbilities().instabuild ? usedItem : resultItem;
+        pendingPowderSnowSequence = -1;
+        pendingPowderSnowTicks = 0;
+
+        Runnable useBucket = () -> {
+            if (!isActive() || !Utils.canUpdate() || mc.level != world
+                || pendingPowderSnowAction != action || !pos.equals(pendingPowderSnowPos)) return;
+
+            int previousSlot = mc.player.getInventory().getSelectedSlot();
+            boolean switchedSlot = hand == InteractionHand.MAIN_HAND && item.slot() != previousSlot;
+
+            if (switchedSlot && (!autoSwitch.get() || !InvUtils.swap(item.slot(), false))) {
+                clearPendingPowderSnowAction();
+                return;
+            }
+
+            InteractionResult result = null;
+            boolean correctItemInHand = mc.player.getItemInHand(hand).is(usedItem);
+
+            if (correctItemInHand) {
+                usingPowderSnowBucket = true;
+                try {
+                    // Rotations.rotate invokes this callback while the movement packet is using
+                    // the target yaw/pitch. The local camera is restored by Rotations afterwards.
+                    result = pickup
+                        ? mc.gameMode.useItem(mc.player, hand)
+                        : BlockUtils.interact(hit, hand, renderSwing.get());
+                } finally {
+                    usingPowderSnowBucket = false;
+                }
+            }
+
+            if (switchedSlot) InvUtils.swap(previousSlot, false);
+
+            if (!correctItemInHand || result == null || !result.consumesAction() || pendingPowderSnowSequence < 0) {
+                clearPendingPowderSnowAction();
+            }
+        };
+
+        // This is the same silent server-side rotation path used by KillAura:
+        // clientSide=false is the default overload, so the camera does not animate.
+        if (rotate.get() || pickup) {
+            Rotations.rotate(Rotations.getYaw(aim), Rotations.getPitch(aim), 50, useBucket);
+        } else {
+            useBucket.run();
+        }
+
+        return pendingPowderSnowAction != null;
+    }
+
+    private void updatePendingPowderSnowAction() {
+        pendingPowderSnowTicks++;
+
+        int timeout = powderSnowRecoveryTimeout(PlayerUtils.getPing());
+        if (pendingPowderSnowSequence < 0) {
+            if (pendingPowderSnowTicks > timeout) clearPendingPowderSnowAction();
+            return;
+        }
+
+        boolean acknowledged = acknowledgedSequence >= pendingPowderSnowSequence;
+        boolean isPowderSnow = mc.level.getBlockState(pendingPowderSnowPos).is(Blocks.POWDER_SNOW);
+        boolean worldConfirmed = pendingPowderSnowAction == PowderSnowAction.PLACE ? isPowderSnow : !isPowderSnow;
+
+        boolean inventoryConfirmed = mc.player.getAbilities().instabuild
+            || getPowderSnowBucketStack(pendingPowderSnowSlot).is(pendingPowderSnowExpectedItem);
+
+        if (acknowledged && worldConfirmed && inventoryConfirmed) {
+            completePendingPowderSnowAction();
+            return;
+        }
+
+        // The block-change acknowledgement is authoritative. If the inventory update is
+        // slightly late, finish from the acknowledged world state rather than repeat a click.
+        if (pendingPowderSnowTicks > timeout) {
+            if (acknowledged && worldConfirmed) completePendingPowderSnowAction();
+            else clearPendingPowderSnowAction();
+        }
+    }
+
+    private ItemStack getPowderSnowBucketStack(int slot) {
+        return slot == SlotUtils.OFFHAND
+            ? mc.player.getOffhandItem()
+            : mc.player.getInventory().getItem(slot);
+    }
+
+    private void completePendingPowderSnowAction() {
+        BlockPos pos = pendingPowderSnowPos;
+        PowderSnowAction action = pendingPowderSnowAction;
+
+        if (action == PowderSnowAction.PLACE && mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
+            if (!powderSnowBlocks.contains(pos)) powderSnowBlocks.add(pos);
+
+            if (render.get()) {
+                RenderUtils.renderTickingBlock(pos, sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);
+            }
+        } else if (action == PowderSnowAction.PICKUP && !mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
+            powderSnowBlocks.remove(pos);
+        }
+
+        clearPendingPowderSnowAction();
+    }
+
+    private static int powderSnowRecoveryTimeout(int ping) {
+        return 20 + (int) Math.ceil(Math.max(0, ping) / 50.0);
+    }
+
+    @EventHandler
+    private void onSendPacket(PacketEvent.Send event) {
+        if (!usingPowderSnowBucket) return;
+
+        if (event.packet instanceof ServerboundUseItemPacket packet) {
+            pendingPowderSnowSequence = packet.sequence();
+        } else if (event.packet instanceof ServerboundUseItemOnPacket packet) {
+            pendingPowderSnowSequence = packet.sequence();
+        }
+    }
+
+    @EventHandler
+    private void onReceivePacket(PacketEvent.Receive event) {
+        if (!(event.packet instanceof ClientboundBlockChangedAckPacket packet)) return;
+
+        mc.execute(() -> {
+            if (mc.getConnection() != null && event.connection == mc.getConnection().getConnection()) {
+                acknowledgedSequence = Math.max(acknowledgedSequence, packet.sequence());
+            }
+        });
     }
 
     public boolean scaffolding() {
@@ -289,9 +665,11 @@ public class Scaffold extends Module {
     }
 
     public boolean towering() {
+        if (!scaffolding() || powderSnow.get() || !fastTower.get() || !mc.options.keyJump.isDown()
+            || mc.options.keyShift.isDown() || (!whileMoving.get() && PlayerUtils.isMoving())) return false;
+
         FindItemResult result = InvUtils.findInHotbar(itemStack -> validItem(itemStack, bp));
-        return scaffolding() && fastTower.get() && mc.options.keyJump.isDown() && !mc.options.keyShift.isDown() &&
-            (whileMoving.get() || !PlayerUtils.isMoving()) && result.found() && (autoSwitch.get() || result.getHand() != null);
+        return result.found() && (autoSwitch.get() || result.getHand() != null);
     }
 
     private boolean validItem(ItemStack itemStack, BlockPos pos) {
