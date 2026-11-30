@@ -50,6 +50,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.Iterator;
 import java.util.List;
 
 public class Scaffold extends Module {
@@ -215,7 +217,7 @@ public class Scaffold extends Module {
         PICKUP
     }
 
-    private final List<BlockPos> powderSnowBlocks = new ArrayList<>();
+    private final LinkedHashSet<BlockPos> powderSnowBlocks = new LinkedHashSet<>();
     private ClientLevel powderSnowWorld;
     private PowderSnowAction pendingPowderSnowAction;
     private BlockPos pendingPowderSnowPos;
@@ -316,7 +318,7 @@ public class Scaffold extends Module {
         }
         BlockPos targetBlock = bp.immutable();
 
-        if (!useAirPlace && BlockUtils.getPlaceSide(bp) == null) {
+        if (usePowderSnow || (!useAirPlace && BlockUtils.getPlaceSide(bp) == null)) {
             double searchRange = placeRange.get();
             Vec3 searchCenter = Vec3.atCenterOf(targetBlock);
 
@@ -344,7 +346,10 @@ public class Scaffold extends Module {
                         if (placeSide == null) continue;
 
                         if (usePowderSnow) {
-                            if (!mc.level.getBlockState(bp).canBeReplaced()) continue;
+                            if (!mc.level.getBlockState(bp).canBeReplaced()
+                                || mc.level.getBlockState(bp).is(Blocks.POWDER_SNOW)
+                                || mc.level.getFluidState(bp).is(FluidTags.WATER)
+                                || mc.player.isInWater()) continue;
                         } else if (!BlockUtils.canPlace(bp)) continue;
 
                         Vec3 hitPos = getPlaceHitPos(bp, placeSide);
@@ -460,8 +465,8 @@ public class Scaffold extends Module {
 
         // Only recycle blocks from earlier scaffold steps. Keep the current support block
         // and all newer placements intact.
-        int playerBlockIndex = powderSnowBlocks.indexOf(playerBlock);
-        if (playerBlockIndex <= 0) return;
+        boolean foundPlayerBlock = false;
+        boolean hasEarlierBlocks = false;
 
         FindItemResult emptyBucket = InvUtils.findInHotbar(Items.BUCKET);
         if (!emptyBucket.found() || (!autoSwitch.get() && emptyBucket.getHand() == null)) return;
@@ -474,8 +479,12 @@ public class Scaffold extends Module {
         double closestDistance = Double.MAX_VALUE;
 
         Direction[] directions = Direction.values();
-        for (int i = 0; i < playerBlockIndex; i++) {
-            BlockPos oldBlock = powderSnowBlocks.get(i);
+        for (BlockPos oldBlock : powderSnowBlocks) {
+            if (oldBlock.equals(playerBlock)) {
+                foundPlayerBlock = true;
+                break;
+            }
+            hasEarlierBlocks = true;
             if (oldBlock.equals(protectedSupport) || !mc.level.getBlockState(oldBlock).is(Blocks.POWDER_SNOW)) continue;
 
             Vec3 center = Vec3.atCenterOf(oldBlock);
@@ -502,7 +511,7 @@ public class Scaffold extends Module {
             }
         }
 
-        if (pickupTarget != null) {
+        if (foundPlayerBlock && hasEarlierBlocks && pickupTarget != null) {
             // Aim at the visible hit point, not the block center, so vertical targets can be picked up.
             usePowderSnowBucket(emptyBucket, PowderSnowAction.PICKUP, pickupTarget, pickupHit);
         }
@@ -511,8 +520,14 @@ public class Scaffold extends Module {
     private void pruneTrackedPowderSnowBlocks() {
         // Keep entries for unloaded chunks: their blocks may still exist and become collectible
         // again when the player returns. Only discard stale positions in chunks we can inspect.
-        powderSnowBlocks.removeIf(pos -> mc.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-            && !mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW));
+        Iterator<BlockPos> iterator = powderSnowBlocks.iterator();
+        while (iterator.hasNext()) {
+            BlockPos pos = iterator.next();
+            if (mc.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                && !mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
+                iterator.remove();
+            }
+        }
     }
 
     private Vec3 getPlaceHitPos(BlockPos pos, Direction side) {
@@ -657,7 +672,7 @@ public class Scaffold extends Module {
         PowderSnowAction action = pendingPowderSnowAction;
 
         if (action == PowderSnowAction.PLACE && mc.level.getBlockState(pos).is(Blocks.POWDER_SNOW)) {
-            if (!powderSnowBlocks.contains(pos)) powderSnowBlocks.add(pos);
+            powderSnowBlocks.add(pos);
 
             if (render.get()) {
                 RenderUtils.renderTickingBlock(pos, sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);
