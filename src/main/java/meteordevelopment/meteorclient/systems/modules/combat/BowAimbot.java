@@ -143,7 +143,7 @@ public class BowAimbot extends Module {
 
         // Simulate the arrow to estimate its flight time, including gravity and air drag.
         double distance = Math.hypot(target.getX() - mc.player.getX(), target.getZ() - mc.player.getZ());
-        int flightTicks = getFlightTicks(distance);
+        int flightTicks = getFlightTicks(distance, velocity);
 
         // Predict target movement separately from the projectile trajectory.
         Vec3 pos = PredictionUtils.predictPosition(target, flightTicks);
@@ -167,11 +167,11 @@ public class BowAimbot extends Module {
         }
     }
 
-    private int getFlightTicks(double horizontalDistance) {
+    private int getFlightTicks(double horizontalDistance, float velocity) {
         if (horizontalDistance <= 0.0) return 1;
 
         if (!projectileSimulator.set(mc.player, mc.player.getMainHandItem(), 0, false, 1.0f)) {
-            return estimateFlightTicks(horizontalDistance);
+            return estimateFlightTicks(horizontalDistance, velocity);
         }
 
         double startX = projectileSimulator.pos.x;
@@ -192,8 +192,8 @@ public class BowAimbot extends Module {
         return 200;
     }
 
-    private int estimateFlightTicks(double horizontalDistance) {
-        double velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem()) * 3.0;
+    private int estimateFlightTicks(double horizontalDistance, float velocity) {
+        velocity *= 3.0;
         return Math.max(1, (int) Math.ceil(horizontalDistance / Math.max(velocity, 0.1)));
     }
 
