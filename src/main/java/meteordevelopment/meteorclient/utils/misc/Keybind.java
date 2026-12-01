@@ -421,7 +421,12 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             // Windows & macOS support only 5
             // some linux distros go up to 48
             // i don't care
-            return glfwMouse + 1;
+            // GLFW numbers right before middle (0 left, 1 right, 2 middle), SDL the other way round
+            return switch (glfwMouse) {
+                case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
+                case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
+                default -> glfwMouse + 1;
+            };
         }
 
         private static int translateModifiers(int glfwMods) {
