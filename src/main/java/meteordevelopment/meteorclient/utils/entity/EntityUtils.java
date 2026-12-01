@@ -92,7 +92,7 @@ public class EntityUtils {
     }
 
     public static int getPing(Player player) {
-        if (mc.getConnection() == null) return 0;
+        if (player == null || mc.getConnection() == null) return 0;
 
         PlayerInfo playerListEntry = mc.getConnection().getPlayerInfo(player.getUUID());
         if (playerListEntry == null) return 0;
@@ -114,7 +114,8 @@ public class EntityUtils {
     }
 
     public static GameType getGameMode(Player player) {
-        if (player == null) return null;
+        if (player == null || mc.getConnection() == null) return null;
+
         PlayerInfo playerListEntry = mc.getConnection().getPlayerInfo(player.getUUID());
         if (playerListEntry == null) return null;
         return playerListEntry.getGameMode();
