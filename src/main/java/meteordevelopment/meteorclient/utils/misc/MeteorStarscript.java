@@ -627,7 +627,7 @@ public class MeteorStarscript {
 
     public static Value wrap(BlockPos blockPos, BlockState blockState) {
         ValueMap properties = new ValueMap();
-        blockState.getValues().forEach((property, value) -> properties.set(property.getName(), Value.string(getPropertyValue(property, value))));
+        blockState.getValues().forEach((property, value) -> properties.set(property.getName(), wrapPropertyValue(property, value)));
 
         ValueMap block = new ValueMap()
             .set("_toString", Value.string(Names.get(blockState.getBlock())))
@@ -643,7 +643,10 @@ public class MeteorStarscript {
         if (mc.level != null) {
             var blockEntity = mc.level.getBlockEntity(blockPos);
             if (blockEntity != null) {
-                block.set("nbt", Value.string(blockEntity.saveWithFullMetadata(mc.level.registryAccess()).toString()));
+                block.set("nbt", () -> {
+                    if (mc.level == null || mc.level.getBlockEntity(blockPos) != blockEntity) return Value.null_();
+                    return Value.string(blockEntity.saveWithFullMetadata(mc.level.registryAccess()).toString());
+                });
             }
         }
 
@@ -651,8 +654,10 @@ public class MeteorStarscript {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static String getPropertyValue(Property property, Comparable value) {
-        return property.getName(value);
+    private static Value wrapPropertyValue(Property property, Comparable value) {
+        if (value instanceof Boolean bool) return Value.bool(bool);
+        if (value instanceof Number number) return Value.number(number.doubleValue());
+        return Value.string(property.getName(value));
     }
 
     public static Value wrap(Entity entity) {
