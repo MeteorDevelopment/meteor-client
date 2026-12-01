@@ -142,7 +142,7 @@ public class BowAimbot extends Module {
         float velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
 
         // Simulate the arrow to estimate its flight time, including gravity and air drag.
-        double distance = Math.sqrt(mc.player.distanceToSqr(target) - Math.pow(mc.player.getY() - target.getY(), 2));
+        double distance = Math.hypot(target.getX() - mc.player.getX(), target.getZ() - mc.player.getZ());
         int flightTicks = getFlightTicks(distance);
 
         // Predict target movement separately from the projectile trajectory.
