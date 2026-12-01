@@ -147,9 +147,12 @@ public class BlockUtils {
             if (gcd) Rotations.rotateGcd(Rotations.getYaw(hitPos), Rotations.getPitch(hitPos), rotationPriority, place);
             else Rotations.rotate(Rotations.getYaw(hitPos), Rotations.getPitch(hitPos), rotationPriority, place);
         } else if (swapBack) {
-            InvUtils.withSlot(slot, () -> {
-                if (interact(bhr, hand, swingHand).consumesAction()) trackPendingPlacement(blockPos);
-            });
+            boolean swapped = InvUtils.swap(slot, true);
+            try {
+                if (swapped && interact(bhr, hand, swingHand).consumesAction()) trackPendingPlacement(blockPos);
+            } finally {
+                if (swapped) InvUtils.swapBack();
+            }
         } else {
             InvUtils.swap(slot, false);
 
