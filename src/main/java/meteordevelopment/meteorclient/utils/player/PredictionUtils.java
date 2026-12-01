@@ -16,6 +16,10 @@ import java.util.List;
 public final class PredictionUtils {
     private static final double HORIZONTAL_AIR_DRAG = 0.91;
     private static final double VERTICAL_AIR_DRAG = 0.98;
+    // Vanilla's default ground friction (0.6) multiplied by horizontal air drag.
+    private static final double HORIZONTAL_GROUND_DRAG = 0.6 * HORIZONTAL_AIR_DRAG;
+    private static final double GROUND_PROBE_DISTANCE = 1.0E-5;
+    private static final int MAX_PREDICTION_TICKS = 200;
 
     private PredictionUtils() {
     }
@@ -34,14 +38,19 @@ public final class PredictionUtils {
     private static List<Vec3> predict(Entity entity, int ticks, double gravity, double horizontalDrag, double verticalDrag) {
         if (!isValid(entity, ticks, gravity, horizontalDrag, verticalDrag)) return List.of();
 
-        List<Vec3> positions = new ArrayList<>(ticks);
-        simulate(entity, ticks, gravity, horizontalDrag, verticalDrag, positions);
+        int predictionTicks = Math.min(ticks, MAX_PREDICTION_TICKS);
+        List<Vec3> positions = new ArrayList<>(predictionTicks);
+        simulate(entity, predictionTicks, gravity, horizontalDrag, verticalDrag, positions);
         return List.copyOf(positions);
     }
 
     private static boolean isValid(Entity entity, int ticks, double gravity, double horizontalDrag, double verticalDrag) {
-        return entity != null && ticks > 0 && Double.isFinite(gravity)
-            && Double.isFinite(horizontalDrag) && Double.isFinite(verticalDrag);
+        return entity != null && ticks > 0 && Double.isFinite(gravity) && gravity >= 0
+            && isValidDrag(horizontalDrag) && isValidDrag(verticalDrag);
+    }
+
+    private static boolean isValidDrag(double drag) {
+        return Double.isFinite(drag) && drag >= 0 && drag <= 1;
     }
 
     /**
@@ -67,9 +76,15 @@ public final class PredictionUtils {
             double yVelocity = movement.y != velocity.y ? 0 : velocity.y;
             double zVelocity = movement.z != velocity.z ? 0 : velocity.z;
 
+            // Ground state must follow the simulated bounding box, not the entity's initial state.
+            boolean landed = velocity.y < 0 && movement.y != velocity.y;
+            onGround = landed || (onGround && isSupported(entity, boundingBox));
+
             if (onGround) {
-                // Ground movement is driven by player input; applying air drag would stop the target.
-                velocity = new Vec3(xVelocity, 0, zVelocity);
+                // Without future input, horizontal movement decelerates using vanilla's default
+                // ground friction. This is an approximation for blocks with non-default friction.
+                velocity = new Vec3(xVelocity * HORIZONTAL_GROUND_DRAG, 0,
+                    zVelocity * HORIZONTAL_GROUND_DRAG);
             } else {
                 velocity = new Vec3(xVelocity * horizontalDrag,
                     (yVelocity - gravity) * verticalDrag, zVelocity * horizontalDrag);
@@ -77,6 +92,11 @@ public final class PredictionUtils {
         }
 
         return position;
+    }
+
+    private static boolean isSupported(Entity entity, AABB boundingBox) {
+        Vec3 probe = new Vec3(0, -GROUND_PROBE_DISTANCE, 0);
+        return collide(entity, probe, boundingBox).y == 0;
     }
 
     /**
@@ -109,7 +129,8 @@ public final class PredictionUtils {
         if (ticks <= 0) return entity.position();
 
         double gravity = entity.getGravity();
-        if (!Double.isFinite(gravity)) return entity.position();
-        return simulate(entity, ticks, gravity, HORIZONTAL_AIR_DRAG, VERTICAL_AIR_DRAG, null);
+        if (!Double.isFinite(gravity) || gravity < 0) return entity.position();
+        return simulate(entity, Math.min(ticks, MAX_PREDICTION_TICKS), gravity,
+            HORIZONTAL_AIR_DRAG, VERTICAL_AIR_DRAG, null);
     }
 }
