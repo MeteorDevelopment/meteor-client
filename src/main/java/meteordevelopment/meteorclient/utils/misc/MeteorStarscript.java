@@ -627,7 +627,7 @@ public class MeteorStarscript {
 
     public static Value wrap(BlockPos blockPos, BlockState blockState) {
         ValueMap properties = new ValueMap();
-        blockState.getValues().forEach((property, value) -> properties.set(property.getName(), wrapPropertyValue(property, value)));
+        blockState.getValues().forEach(entry -> properties.set(entry.property().getName(), wrapPropertyValue(entry.property(), entry.value())));
 
         ValueMap block = new ValueMap()
             .set("_toString", Value.string(Names.get(blockState.getBlock())))
