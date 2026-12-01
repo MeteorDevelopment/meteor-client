@@ -139,7 +139,7 @@ public class BowAimbot extends Module {
         // Velocity based on bow charge.
         float velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
 
-        // Estimate projectile travel time and lead the target using shared trajectory prediction.
+        // Estimate projectile travel time and lead the target using ground/air trajectory prediction.
         double distance = mc.player.distanceTo(target);
         int flightTicks = Math.max(1, (int) Math.ceil(distance / Math.max(velocity * 3.0, 0.1)));
         Vec3 pos = PredictionUtils.predictPosition(target, flightTicks);

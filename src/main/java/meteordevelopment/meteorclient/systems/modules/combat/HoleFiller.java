@@ -388,19 +388,10 @@ public class HoleFiller extends Module {
     private boolean isCloseToHolePos(Player target, BlockPos blockPos) {
         Vec3 pos = target.position();
 
-        // Use collision-aware trajectory prediction in the air; retain the existing
-        // linear estimate on ground where gravity should not pull the target downward.
+        // Predict both grounded and airborne movement through the shared utility.
         if (predictMovement.get()) {
             int ticks = (int) Math.round(ticksToPredict.get());
-            if (!target.onGround() && ticks > 0) {
-                List<Vec3> predicted = PredictionUtils.predictWithCollisions(target, ticks);
-                if (!predicted.isEmpty()) pos = predicted.getLast();
-            } else if (target.onGround()) {
-                double dx = target.getX() - target.xo;
-                double dy = target.getY() - target.yo;
-                double dz = target.getZ() - target.zo;
-                pos = pos.add(dx * ticksToPredict.get(), dy * ticksToPredict.get(), dz * ticksToPredict.get());
-            }
+            if (ticks > 0) pos = PredictionUtils.predictPosition(target, ticks);
         }
 
         double i = pos.x - (blockPos.getX() + 0.5);
