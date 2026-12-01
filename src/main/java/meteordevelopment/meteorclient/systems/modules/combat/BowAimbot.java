@@ -171,7 +171,7 @@ public class BowAimbot extends Module {
         if (horizontalDistance <= 0.0) return 1;
 
         if (!projectileSimulator.set(mc.player, mc.player.getMainHandItem(), 0, false, 1.0f)) {
-            return Math.max(1, (int) Math.ceil(horizontalDistance / Math.max(BowItem.getPowerForTime(mc.player.getTicksUsingItem()) * 3.0, 0.1)));
+            return estimateFlightTicks(horizontalDistance);
         }
 
         double startX = projectileSimulator.pos.x;
@@ -179,14 +179,22 @@ public class BowAimbot extends Module {
 
         // The simulator advances one game tick at a time using the arrow's actual drag and gravity.
         for (int ticks = 1; ticks <= 200; ticks++) {
-            if (projectileSimulator.tick().shouldStop) return ticks;
+            boolean shouldStop = projectileSimulator.tick().shouldStop;
 
             double dx = projectileSimulator.pos.x - startX;
             double dz = projectileSimulator.pos.z - startZ;
             if (Math.sqrt(dx * dx + dz * dz) >= horizontalDistance) return ticks;
+
+            // A collision or unloaded chunk prevented the simulated arrow from reaching the target distance.
+            if (shouldStop) return estimateFlightTicks(horizontalDistance);
         }
 
         return 200;
+    }
+
+    private int estimateFlightTicks(double horizontalDistance) {
+        double velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem()) * 3.0;
+        return Math.max(1, (int) Math.ceil(horizontalDistance / Math.max(velocity, 0.1)));
     }
 
     @Override
