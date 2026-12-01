@@ -56,6 +56,8 @@ public class BlockUtils {
     public static boolean breaking;
     private static boolean breakingThisTick;
     private static final Map<BlockPos, Long> PENDING_PLACEMENTS = new HashMap<>();
+    private static final long MIN_PENDING_PLACEMENT_TTL_TICKS = 5;
+    private static final long MAX_PENDING_PLACEMENT_TTL_TICKS = 50;
     private static long tick;
 
     private BlockUtils() {
@@ -319,7 +321,11 @@ public class BlockUtils {
     public static void trackPendingPlacement(BlockPos pos) {
         if (pos == null) return;
         int ping = mc.player == null ? 0 : PlayerUtils.getPing();
-        long lifetime = Math.max(1, Math.min(50, (ping + 49L) / 50L));
+        // Keep entries alive for a few ticks even on low-latency servers, while adapting
+        // the timeout to higher ping and bounding it to avoid stale placements lingering.
+        long pingBasedLifetime = (Math.max(0, ping) + 49L) / 50L + 2;
+        long lifetime = Math.max(MIN_PENDING_PLACEMENT_TTL_TICKS,
+            Math.min(MAX_PENDING_PLACEMENT_TTL_TICKS, pingBasedLifetime));
         PENDING_PLACEMENTS.put(pos.immutable(), tick + lifetime);
     }
 
