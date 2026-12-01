@@ -138,9 +138,9 @@ public class Rotations {
         if (!queue.isEmpty()) {
             rotating = true;
 
-            // Set the server rotation early so movefix inputs compensate.
-            Rotation last = queue.get(queue.size() - 1);
-            setServerRotation(last.yaw, last.pitch);
+            // Set the first rotation early so movefix inputs get applied correctly.
+            Rotation first = queue.get(0);
+            setServerRotation(first.yaw, first.pitch);
 
             rotations.addAll(queue);
             queue.clear();
@@ -205,7 +205,6 @@ public class Rotations {
             lastRotation = lastIndexRotation;
             lastRotation.callback = null;
             lastRotationTimer = 0;
-            rotating = Config.get().rotationHoldTicks.get() > 0;
         }
 
         rotations.clear();
@@ -384,12 +383,12 @@ public class Rotations {
         }
 
         public void recalculate() {
-            if (calculate != null) {
-                Vec2 result = calculate.get();
-                if (result != null) {
-                    this.yaw = result.y;
-                    this.pitch = result.x;
-                }
+            if (calculate == null) return;
+
+            Vec2 result = calculate.get();
+            if (result != null) {
+                this.yaw = result.y;
+                this.pitch = result.x;
             }
         }
 
