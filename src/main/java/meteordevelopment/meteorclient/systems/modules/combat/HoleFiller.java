@@ -303,7 +303,7 @@ public class HoleFiller extends Module {
             int placedCount = 0;
             for (Hole hole : holes) {
                 if (placedCount >= blocksPerTick.get()) continue;
-                if (BlockUtils.place(hole.blockPos, block, rotate.get(), 10, swing.get(), true)) placedCount++;
+                if (BlockUtils.placeGcd(hole.blockPos, block, rotate.get(), 10, swing.get(), true)) placedCount++;
             }
 
             timer = placeDelay.get();

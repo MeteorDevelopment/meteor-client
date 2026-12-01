@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.utils.player;
 
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.entity.player.SendMovementPacketsEvent;
+import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.utils.PreInit;
@@ -29,6 +30,7 @@ public class Rotations {
     private static final List<Rotation> rotations = new ArrayList<>();
     public static float serverYaw;
     public static float serverPitch;
+    private static boolean serverRotationInitialized;
     public static int rotationTimer;
     private static float preYaw, prePitch;
     private static int i = 0;
@@ -44,6 +46,57 @@ public class Rotations {
     @PreInit
     public static void init() {
         MeteorClient.EVENT_BUS.subscribe(Rotations.class);
+    }
+
+    /**
+     * Quantizes the angular change from the previous rotation to the increment associated
+     * with Minecraft mouse sensitivity, then applies that change to the previous rotation.
+     *
+     * @param rotation target angle in degrees
+     * @param previousRotation previous angle in degrees
+     * @param sensitivity mouse sensitivity in the range [0, 1]
+     * @return the previous angle plus the nearest sensitivity increment; invalid target angles
+     *         preserve the previous angle, while invalid baselines or sensitivities return the target
+     */
+    public static float applyGcd(float rotation, float previousRotation, float sensitivity) {
+        if (!Float.isFinite(rotation)) return previousRotation;
+        if (!Float.isFinite(previousRotation) || !Float.isFinite(sensitivity)) return rotation;
+
+        double clampedSensitivity = Mth.clamp(sensitivity, 0.0f, 1.0f);
+        double f = clampedSensitivity * 0.6 + 0.2;
+        double gcd = f * f * f * 1.2;
+
+        double delta = Mth.wrapDegrees(rotation - previousRotation);
+        if (!Double.isFinite(delta)) return previousRotation;
+        double quantizedDelta = Math.round(delta / gcd) * gcd;
+
+        return (float) (previousRotation + quantizedDelta);
+    }
+
+    /** Queues a rotation after quantizing its delta against the last server rotation. */
+    public static void rotateGcd(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
+        if (mc.player == null) return;
+
+        // The server rotation is not known until the first rotation packet is sent.
+        if (!serverRotationInitialized) {
+            serverYaw = mc.player.getYRot();
+            serverPitch = mc.player.getXRot();
+            serverRotationInitialized = true;
+        }
+
+        float sensitivity = mc.options.sensitivity().get().floatValue();
+        float quantizedYaw = applyGcd((float) yaw, serverYaw, sensitivity);
+        float quantizedPitch = Mth.clamp(applyGcd((float) pitch, serverPitch, sensitivity), -90.0f, 90.0f);
+
+        rotate(quantizedYaw, quantizedPitch, priority, clientSide, callback);
+    }
+
+    public static void rotateGcd(double yaw, double pitch, int priority, Runnable callback) {
+        rotateGcd(yaw, pitch, priority, false, callback);
+    }
+
+    public static void rotateGcd(double yaw, double pitch, Runnable callback) {
+        rotateGcd(yaw, pitch, 0, false, callback);
     }
 
     public static void rotate(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
@@ -216,9 +269,29 @@ public class Rotations {
         return mc.player.getXRot() + Mth.wrapDegrees((float) -Math.toDegrees(Math.atan2(diffY, diffXZ)) - mc.player.getXRot());
     }
 
+    @EventHandler
+    private static void onGameLeft(GameLeftEvent event) {
+        if (rotations.size() == 1 && i > 0) {
+            rotationPool.free(rotations.get(0));
+        } else {
+            for (int j = i; j < rotations.size(); j++) rotationPool.free(rotations.get(j));
+        }
+        rotations.clear();
+        i = 0;
+        resetLastRotation();
+
+        serverRotationInitialized = false;
+        serverYaw = 0;
+        serverPitch = 0;
+        rotationTimer = 0;
+        sentLastRotation = false;
+        rotating = false;
+    }
+
     public static void setCamRotation(double yaw, double pitch) {
         serverYaw = (float) yaw;
         serverPitch = (float) pitch;
+        serverRotationInitialized = true;
         rotationTimer = 0;
     }
 

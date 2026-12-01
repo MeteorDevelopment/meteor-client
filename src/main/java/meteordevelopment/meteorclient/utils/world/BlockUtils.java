@@ -6,6 +6,8 @@
 package meteordevelopment.meteorclient.utils.world;
 
 import meteordevelopment.meteorclient.MeteorClient;
+import meteordevelopment.meteorclient.events.game.GameLeftEvent;
+import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.player.InstantRebreak;
@@ -13,6 +15,7 @@ import meteordevelopment.meteorclient.utils.PreInit;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.meteorclient.utils.player.SwingMode;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.*;
@@ -36,10 +40,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -47,6 +55,10 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 public class BlockUtils {
     public static boolean breaking;
     private static boolean breakingThisTick;
+    private static final Map<BlockPos, Long> PENDING_PLACEMENTS = new HashMap<>();
+    private static final long MIN_PENDING_PLACEMENT_TTL_TICKS = 5;
+    private static final long MAX_PENDING_PLACEMENT_TTL_TICKS = 50;
+    private static long tick;
 
     private BlockUtils() {
     }
@@ -78,16 +90,29 @@ public class BlockUtils {
         return place(blockPos, findItemResult, rotate, rotationPriority, swingHand, checkEntities, true);
     }
 
+    /** Places a block using sensitivity-quantized rotations without changing other placement callers. */
+    public static boolean placeGcd(BlockPos blockPos, FindItemResult findItemResult, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities) {
+        return place(blockPos, findItemResult, rotate, rotationPriority, swingHand, checkEntities, true, true);
+    }
+
     public static boolean place(BlockPos blockPos, FindItemResult findItemResult, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack) {
+        return place(blockPos, findItemResult, rotate, rotationPriority, swingHand, checkEntities, swapBack, false);
+    }
+
+    private static boolean place(BlockPos blockPos, FindItemResult findItemResult, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack, boolean gcd) {
         if (findItemResult.isOffhand()) {
-            return place(blockPos, InteractionHand.OFF_HAND, mc.player.getInventory().getSelectedSlot(), rotate, rotationPriority, swingHand, checkEntities, swapBack);
+            return place(blockPos, InteractionHand.OFF_HAND, mc.player.getInventory().getSelectedSlot(), rotate, rotationPriority, swingHand, checkEntities, swapBack, gcd);
         } else if (findItemResult.isHotbar()) {
-            return place(blockPos, InteractionHand.MAIN_HAND, findItemResult.slot(), rotate, rotationPriority, swingHand, checkEntities, swapBack);
+            return place(blockPos, InteractionHand.MAIN_HAND, findItemResult.slot(), rotate, rotationPriority, swingHand, checkEntities, swapBack, gcd);
         }
         return false;
     }
 
     public static boolean place(BlockPos blockPos, InteractionHand hand, int slot, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack) {
+        return place(blockPos, hand, slot, rotate, rotationPriority, swingHand, checkEntities, swapBack, false);
+    }
+
+    private static boolean place(BlockPos blockPos, InteractionHand hand, int slot, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack, boolean gcd) {
         if (slot < 0 || slot > 8) return false;
 
         Block toPlace = Blocks.OBSIDIAN;
@@ -95,35 +120,45 @@ public class BlockUtils {
         if (i.getItem() instanceof BlockItem blockItem) toPlace = blockItem.getBlock();
         if (!canPlaceBlock(blockPos, checkEntities, toPlace)) return false;
 
-        Vec3 hitPos = Vec3.atCenterOf(blockPos);
-
         BlockPos neighbour;
         Direction side = getPlaceSide(blockPos);
+        Vec3 hitPos;
 
         if (side == null) {
             side = Direction.UP;
             neighbour = blockPos;
+            hitPos = Vec3.atCenterOf(blockPos);
         } else {
             neighbour = blockPos.relative(side);
-            hitPos = hitPos.add(side.getStepX() * 0.5, side.getStepY() * 0.5, side.getStepZ() * 0.5);
+            hitPos = getBestHitVec(neighbour, side.getOpposite());
+            if (hitPos == null) return false;
         }
 
         BlockHitResult bhr = new BlockHitResult(hitPos, side.getOpposite(), neighbour, false);
 
         if (rotate) {
-            Rotations.rotate(Rotations.getYaw(hitPos), Rotations.getPitch(hitPos), rotationPriority, () -> {
-                InvUtils.swap(slot, swapBack);
+            Runnable place = () -> {
+                boolean swapped = InvUtils.swap(slot, swapBack);
+                try {
+                    if (swapped && interact(bhr, hand, swingHand).consumesAction()) trackPendingPlacement(blockPos);
+                } finally {
+                    if (swapped && swapBack) InvUtils.swapBack();
+                }
+            };
 
-                interact(bhr, hand, swingHand);
-
-                if (swapBack) InvUtils.swapBack();
-            });
+            if (gcd) Rotations.rotateGcd(Rotations.getYaw(hitPos), Rotations.getPitch(hitPos), rotationPriority, place);
+            else Rotations.rotate(Rotations.getYaw(hitPos), Rotations.getPitch(hitPos), rotationPriority, place);
+        } else if (swapBack) {
+            boolean swapped = InvUtils.swap(slot, true);
+            try {
+                if (swapped && interact(bhr, hand, swingHand).consumesAction()) trackPendingPlacement(blockPos);
+            } finally {
+                if (swapped) InvUtils.swapBack();
+            }
         } else {
-            InvUtils.swap(slot, swapBack);
+            InvUtils.swap(slot, false);
 
-            interact(bhr, hand, swingHand);
-
-            if (swapBack) InvUtils.swapBack();
+            if (interact(bhr, hand, swingHand).consumesAction()) trackPendingPlacement(blockPos);
         }
 
 
@@ -132,17 +167,19 @@ public class BlockUtils {
 
     public static InteractionResult interact(BlockHitResult blockHitResult, InteractionHand hand, boolean swing) {
         boolean wasSneaking = mc.player.isShiftKeyDown();
-        mc.player.setShiftKeyDown(false);
+        try {
+            mc.player.setShiftKeyDown(false);
 
-        InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, blockHitResult);
+            InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, blockHitResult);
 
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-            SwingMode.of(swing).interactSwing(hand);
+            if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                SwingMode.of(swing).interactSwing(hand);
+            }
+
+            return result;
+        } finally {
+            mc.player.setShiftKeyDown(wasSneaking);
         }
-
-        mc.player.setShiftKeyDown(wasSneaking);
-
-        return result;
     }
 
     public static boolean canPlaceBlock(BlockPos blockPos, boolean checkEntities, Block block) {
@@ -191,6 +228,47 @@ public class BlockUtils {
         return bestSide;
     }
 
+    /**
+     * Finds a visible point on a block face by testing multiple points within its outline shape.
+     * Returns null when no sampled point can be reached directly.
+     */
+    public static Vec3 getBestHitVec(BlockPos pos, Direction side) {
+        if (mc.player == null || mc.level == null || pos == null || side == null) return null;
+
+        VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        if (shape.isEmpty()) return null;
+
+        net.minecraft.world.phys.AABB bounds = shape.bounds();
+        double minX = pos.getX() + bounds.minX;
+        double minY = pos.getY() + bounds.minY;
+        double minZ = pos.getZ() + bounds.minZ;
+        double maxX = pos.getX() + bounds.maxX;
+        double maxY = pos.getY() + bounds.maxY;
+        double maxZ = pos.getZ() + bounds.maxZ;
+        double[] samples = { 0.15, 0.5, 0.85 };
+        Vec3 eyes = mc.player.getEyePosition();
+
+        for (double a : samples) {
+            for (double b : samples) {
+                Vec3 point = switch (side) {
+                    case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
+                    case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
+                    case NORTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, minZ);
+                    case SOUTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, maxZ);
+                    case WEST -> new Vec3(minX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                    case EAST -> new Vec3(maxX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                };
+
+                BlockHitResult hit = mc.level.clip(new ClipContext(eyes, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+                if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos) && hit.getDirection() == side) {
+                    return hit.getLocation();
+                }
+            }
+        }
+
+        return null;
+    }
+
     public static Direction getClosestPlaceSide(BlockPos blockPos) {
         return getClosestPlaceSide(blockPos, mc.player.getEyePosition());
     }
@@ -204,7 +282,7 @@ public class BlockUtils {
             BlockState state = mc.level.getBlockState(neighbor);
 
             // Check if neighbour isn't empty
-            if (state.isAir() || isClickable(state.getBlock())) continue;
+            if (state.canBeReplaced() || isClickable(state.getBlock())) continue;
 
             // Check if neighbour is a fluid
             if (!state.getFluidState().isEmpty()) continue;
@@ -224,6 +302,36 @@ public class BlockUtils {
     @EventHandler(priority = EventPriority.HIGHEST + 100)
     private static void onTickPre(TickEvent.Pre event) {
         breakingThisTick = false;
+        tick++;
+        PENDING_PLACEMENTS.values().removeIf(expiry -> expiry <= tick);
+    }
+
+    @EventHandler
+    private static void onGameLeft(GameLeftEvent event) {
+        PENDING_PLACEMENTS.clear();
+        tick = 0;
+    }
+
+    @EventHandler
+    private static void onBlockUpdate(BlockUpdateEvent event) {
+        PENDING_PLACEMENTS.remove(event.pos);
+    }
+
+    /** Tracks a client-requested placement until a block update or latency-based timeout. */
+    public static void trackPendingPlacement(BlockPos pos) {
+        if (pos == null) return;
+        int ping = mc.player == null ? 0 : PlayerUtils.getPing();
+        // Keep entries alive for a few ticks even on low-latency servers, while adapting
+        // the timeout to higher ping and bounding it to avoid stale placements lingering.
+        long pingBasedLifetime = (Math.max(0, ping) + 49L) / 50L + 2;
+        long lifetime = Math.max(MIN_PENDING_PLACEMENT_TTL_TICKS,
+            Math.min(MAX_PENDING_PLACEMENT_TTL_TICKS, pingBasedLifetime));
+        PENDING_PLACEMENTS.put(pos.immutable(), tick + lifetime);
+    }
+
+    public static boolean isPendingPlacement(BlockPos pos) {
+        Long expiry = PENDING_PLACEMENTS.get(pos);
+        return expiry != null && expiry > tick;
     }
 
     @EventHandler(priority = EventPriority.LOWEST - 100)

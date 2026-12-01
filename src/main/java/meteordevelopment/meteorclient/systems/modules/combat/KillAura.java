@@ -460,8 +460,10 @@ public class KillAura extends Module {
     }
 
     private void attack(Entity target) {
-        if (rotation.get() == RotationMode.OnHit)
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+                if (rotation.get() == RotationMode.OnHit)
+            Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body), null);
+        
+        
 
         mc.gameMode.attack(mc.player, target);
         SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
