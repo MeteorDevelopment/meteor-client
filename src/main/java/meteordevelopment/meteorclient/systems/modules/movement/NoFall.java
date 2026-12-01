@@ -25,6 +25,7 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.player.PredictionUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
@@ -363,8 +364,7 @@ public class NoFall extends Module {
         // Simulate only the nearby landing window, without changing the player's movement.
         for (int tick = 0; tick < 8; tick++) {
             velocity = velocity.add(acceleration);
-            Vec3 movement = Entity.collideBoundingBox(mc.player, velocity, box, mc.level,
-                mc.level.getEntityCollisions(mc.player, box.expandTowards(velocity)));
+            Vec3 movement = PredictionUtils.collide(mc.player, velocity, box);
             Vec3 next = pos.add(movement);
             BlockHitResult path = mc.level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
             if (path.getType() == HitResult.Type.BLOCK && mc.level.getFluidState(path.getBlockPos()).is(FluidTags.WATER)) return null;
