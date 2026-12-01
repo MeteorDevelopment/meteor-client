@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
+import meteordevelopment.meteorclient.utils.entity.simulator.ProjectileEntitySimulator;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
@@ -81,6 +82,7 @@ public class BowAimbot extends Module {
 
     private boolean wasPathing;
     private Entity target;
+    private final ProjectileEntitySimulator projectileSimulator = new ProjectileEntitySimulator();
 
     public BowAimbot() {
         super(Categories.Combat, "bow-aimbot", "Automatically aims your bow for you.");
@@ -139,9 +141,11 @@ public class BowAimbot extends Module {
         // Velocity based on bow charge.
         float velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
 
-        // Estimate projectile travel time and lead the target using ground/air trajectory prediction.
-        double distance = mc.player.distanceTo(target);
-        int flightTicks = Math.max(1, (int) Math.ceil(distance / Math.max(velocity * 3.0, 0.1)));
+        // Simulate the arrow to estimate its flight time, including gravity and air drag.
+        double distance = Math.sqrt(mc.player.distanceToSqr(target) - Math.pow(mc.player.getY() - target.getY(), 2));
+        int flightTicks = getFlightTicks(distance);
+
+        // Predict target movement separately from the projectile trajectory.
         Vec3 pos = PredictionUtils.predictPosition(target, flightTicks);
 
         double relativeX = pos.x - mc.player.getX();
@@ -161,6 +165,28 @@ public class BowAimbot extends Module {
         } else {
             Rotations.rotate(Rotations.getYaw(new Vec3(pos.x, pos.y, pos.z)), pitch);
         }
+    }
+
+    private int getFlightTicks(double horizontalDistance) {
+        if (horizontalDistance <= 0.0) return 1;
+
+        if (!projectileSimulator.set(mc.player, mc.player.getMainHandItem(), 0, false, 1.0f)) {
+            return Math.max(1, (int) Math.ceil(horizontalDistance / Math.max(BowItem.getPowerForTime(mc.player.getTicksUsingItem()) * 3.0, 0.1)));
+        }
+
+        double startX = projectileSimulator.pos.x;
+        double startZ = projectileSimulator.pos.z;
+
+        // The simulator advances one game tick at a time using the arrow's actual drag and gravity.
+        for (int ticks = 1; ticks <= 200; ticks++) {
+            if (projectileSimulator.tick().shouldStop) return ticks;
+
+            double dx = projectileSimulator.pos.x - startX;
+            double dz = projectileSimulator.pos.z - startZ;
+            if (Math.sqrt(dx * dx + dz * dz) >= horizontalDistance) return ticks;
+        }
+
+        return 200;
     }
 
     @Override
