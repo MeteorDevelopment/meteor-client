@@ -1,7 +1,7 @@
 {
   "required": false,
   "package": "meteordevelopment.meteorclient.mixin.indigo",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "plugin": "meteordevelopment.meteorclient.MixinPlugin",
   "client": [
     "AltModelBlockRendererImplMixin"
