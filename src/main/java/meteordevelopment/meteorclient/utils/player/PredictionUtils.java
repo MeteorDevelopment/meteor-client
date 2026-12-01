@@ -5,10 +5,13 @@
 package meteordevelopment.meteorclient.utils.player;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +21,7 @@ public final class PredictionUtils {
     private static final double HORIZONTAL_AIR_DRAG = 0.91;
     private static final double VERTICAL_AIR_DRAG = 0.98;
     private static final double GROUND_PROBE_DISTANCE = 1.0E-5;
+    private static final double SUPPORT_HEIGHT_EPSILON = 1.0E-4;
     private static final int MAX_PREDICTION_TICKS = 200;
 
     private PredictionUtils() {
@@ -66,21 +70,30 @@ public final class PredictionUtils {
         AABB boundingBox = entity.getBoundingBox();
 
         for (int tick = 0; tick < ticks; tick++) {
-            Vec3 movement = collide(entity, velocity, boundingBox);
+            // Blocks such as soul sand and honey apply a speed factor in addition to friction.
+            Vec3 movementVelocity = velocity;
+            if (onGround) {
+                BlockState groundState = getGroundBlockState(entity, boundingBox);
+                if (groundState != null) {
+                    double speedFactor = groundState.getBlock().getSpeedFactor();
+                    movementVelocity = new Vec3(velocity.x * speedFactor, velocity.y, velocity.z * speedFactor);
+                }
+            }
+
+            Vec3 movement = collide(entity, movementVelocity, boundingBox);
             boundingBox = boundingBox.move(movement);
             position = position.add(movement);
             if (positions != null) positions.add(position);
 
-            double xVelocity = movement.x != velocity.x ? 0 : velocity.x;
-            double yVelocity = movement.y != velocity.y ? 0 : velocity.y;
-            double zVelocity = movement.z != velocity.z ? 0 : velocity.z;
+            double xVelocity = movement.x != movementVelocity.x ? 0 : movementVelocity.x;
+            double yVelocity = movement.y != movementVelocity.y ? 0 : movementVelocity.y;
+            double zVelocity = movement.z != movementVelocity.z ? 0 : movementVelocity.z;
 
             // A vertical collision only counts as landing when the simulated box is supported by a block.
             boolean supported = isSupported(entity, boundingBox);
-            onGround = supported && (onGround || (velocity.y < 0 && movement.y != velocity.y));
+            onGround = supported && (onGround || (movementVelocity.y < 0 && movement.y != movementVelocity.y));
 
             if (onGround) {
-                // Use the friction of the block beneath the simulated entity (0.6 on most blocks).
                 double groundDrag = getGroundDrag(entity, boundingBox);
                 velocity = new Vec3(xVelocity * groundDrag, 0, zVelocity * groundDrag);
             } else {
@@ -99,10 +112,43 @@ public final class PredictionUtils {
     }
 
     private static double getGroundDrag(Entity entity, AABB boundingBox) {
-        double centerX = (boundingBox.minX + boundingBox.maxX) * 0.5;
-        double centerZ = (boundingBox.minZ + boundingBox.maxZ) * 0.5;
-        BlockPos supportPos = BlockPos.containing(centerX, boundingBox.minY - GROUND_PROBE_DISTANCE, centerZ);
-        return entity.level().getBlockState(supportPos).getBlock().getFriction() * HORIZONTAL_AIR_DRAG;
+        BlockState groundState = getGroundBlockState(entity, boundingBox);
+        // Preserve vanilla's default friction when no support block can be sampled at the footprint.
+        double friction = groundState == null ? 0.6 : groundState.getBlock().getFriction();
+        return friction * HORIZONTAL_AIR_DRAG;
+    }
+
+    /**
+     * Samples the center and inset footprint corners. This still finds a supporting block when
+     * the entity's center has moved just beyond an edge while part of its bounding box is supported.
+     */
+    private static BlockState getGroundBlockState(Entity entity, AABB boundingBox) {
+        double inset = Math.min(1.0E-4, Math.min(boundingBox.getXsize(), boundingBox.getZsize()) * 0.25);
+        double minX = boundingBox.minX + inset;
+        double maxX = boundingBox.maxX - inset;
+        double minZ = boundingBox.minZ + inset;
+        double maxZ = boundingBox.maxZ - inset;
+        double y = boundingBox.minY - GROUND_PROBE_DISTANCE;
+
+        double[][] samples = {
+            {(minX + maxX) * 0.5, (minZ + maxZ) * 0.5},
+            {minX, minZ},
+            {minX, maxZ},
+            {maxX, minZ},
+            {maxX, maxZ}
+        };
+
+        Level level = entity.level();
+        for (double[] sample : samples) {
+            BlockPos pos = BlockPos.containing(sample[0], y, sample[1]);
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) continue;
+
+            double shapeTop = pos.getY() + state.getCollisionShape(level, pos, CollisionContext.empty()).max(Direction.Axis.Y);
+            if (Math.abs(shapeTop - boundingBox.minY) <= SUPPORT_HEIGHT_EPSILON) return state;
+        }
+
+        return null;
     }
 
     /**
