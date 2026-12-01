@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,6 +95,7 @@ public final class PredictionUtils {
             onGround = supported && (onGround || (movementVelocity.y < 0 && movement.y != movementVelocity.y));
 
             if (onGround) {
+                // Re-sample after movement: the entity may have crossed onto a different block this tick.
                 double groundDrag = getGroundDrag(entity, boundingBox);
                 velocity = new Vec3(xVelocity * groundDrag, 0, zVelocity * groundDrag);
             } else {
@@ -144,7 +146,10 @@ public final class PredictionUtils {
             BlockState state = level.getBlockState(pos);
             if (state.isAir()) continue;
 
-            double shapeTop = pos.getY() + state.getCollisionShape(level, pos, CollisionContext.empty()).max(Direction.Axis.Y);
+            VoxelShape collisionShape = state.getCollisionShape(level, pos, CollisionContext.empty());
+            if (collisionShape.isEmpty()) continue;
+
+            double shapeTop = pos.getY() + collisionShape.max(Direction.Axis.Y);
             if (Math.abs(shapeTop - boundingBox.minY) <= SUPPORT_HEIGHT_EPSILON) return state;
         }
 
