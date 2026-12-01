@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.System;
 import meteordevelopment.meteorclient.systems.Systems;
 import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.utils.player.Rotations.Correction;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -188,10 +189,10 @@ public class Config extends System<Config> {
         .build()
     );
 
-    public final Setting<Boolean> movementCorrection = sgRotations.add(new BoolSetting.Builder()
+    public final Setting<Correction> movementCorrection = sgRotations.add(new EnumSetting.Builder<Correction>()
         .name("movement-correction")
         .description("Adjust player movement depending on server side rotation.")
-        .defaultValue(true)
+        .defaultValue(Correction.Silent)
         .build()
     );
 

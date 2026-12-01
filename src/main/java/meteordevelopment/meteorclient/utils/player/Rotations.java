@@ -152,7 +152,7 @@ public class Rotations {
         if (rotations.isEmpty()) return;
 
         // Recalculate yaw and pitch due to entities moving around.
-        if (!Config.get().movementCorrection.get()) {
+        if (movementCorrection() == Correction.None) {
             rotations.forEach(Rotation::recalculate);
         }
 
@@ -167,7 +167,9 @@ public class Rotations {
     private static void onSendMovementPacketsPost(SendMovementPacketsEvent.Post event) {
         if (rotations.isEmpty()) return;
 
-        setClientRotation(preYaw, prePitch);
+        if (movementCorrection() != Correction.Client) {
+            setClientRotation(preYaw, prePitch);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST + 50)
@@ -193,7 +195,10 @@ public class Rotations {
             rotation.runCallback();
         }
 
-        setClientRotation(preYaw, prePitch);
+        // Return client to old rotation
+        if (movementCorrection() != Correction.Client) {
+            setClientRotation(preYaw, prePitch);
+        }
 
         Rotation lastIndexRotation = rotations.get(rotations.size() - 1);
         if (lastIndexRotation != lastRotation) {
@@ -276,7 +281,11 @@ public class Rotations {
      */
 
     public static boolean shouldCorrectPlayerInput() {
-        return rotating && Config.get().movementCorrection.get();
+        return rotating && movementCorrection() == Correction.Silent;
+    }
+
+    public static boolean shouldCorrectMovement() {
+        return rotating && movementCorrection() != Correction.None;
     }
 
     public static Vec3 getServerDirection() {
@@ -334,6 +343,17 @@ public class Rotations {
         }
 
         return new Input(pressForward, pressBackward, pressLeft, pressRight, input.jump(), input.shift(), input.sprint());
+    }
+
+    public static Correction movementCorrection() {
+        return Config.get().movementCorrection.get();
+    }
+
+    public static enum Correction {
+        None,
+        Silent,
+        Strict,
+        Client
     }
 
     private static class Rotation {

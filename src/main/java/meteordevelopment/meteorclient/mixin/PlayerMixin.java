@@ -119,13 +119,13 @@ public abstract class PlayerMixin extends LivingEntity {
 
     @ModifyExpressionValue(method = {"causeExtraKnockback", "doSweepAttack"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getYRot()F"))
     private float fixAttackYaw(float original) {
-        if ((Object) this == mc.player && Rotations.shouldCorrectPlayerInput()) return Rotations.serverYaw;
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.serverYaw;
         return original;
     }
 
     @ModifyExpressionValue(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getLookAngle()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 fixSwimmingYaw(Vec3 original) {
-        if ((Object) this == mc.player && Rotations.shouldCorrectPlayerInput()) return Rotations.getServerDirection();
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.getServerDirection();
         return original;
     }
 

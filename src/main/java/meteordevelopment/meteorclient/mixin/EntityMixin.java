@@ -110,7 +110,7 @@ public abstract class EntityMixin {
 
     @ModifyExpressionValue(method = "moveRelative", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getYRot()F"))
     private float fixMovementYaw(float original) {
-        if ((Object) this == mc.player && Rotations.shouldCorrectPlayerInput()) return Rotations.serverYaw;
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.serverYaw;
         return original;
     }
 

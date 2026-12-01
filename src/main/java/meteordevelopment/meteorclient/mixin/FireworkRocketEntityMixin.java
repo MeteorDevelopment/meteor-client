@@ -35,7 +35,7 @@ public abstract class FireworkRocketEntityMixin {
 
     @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getLookAngle()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 fixRocketBoostDirection(Vec3 original) {
-        if (attachedToEntity == mc.player && mc.player != null && Rotations.shouldCorrectPlayerInput()) return Rotations.getServerDirection();
+        if (attachedToEntity == mc.player && mc.player != null && Rotations.shouldCorrectMovement()) return Rotations.getServerDirection();
         return original;
     }
 

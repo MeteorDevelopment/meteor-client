@@ -111,7 +111,7 @@ public abstract class LivingEntityMixin extends Entity {
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"))
     private float modifyGetYaw(float original) {
         if ((Object) this != mc.player) return original;
-        if (Rotations.shouldCorrectPlayerInput()) original = Rotations.serverYaw;
+        if (Rotations.shouldCorrectMovement()) original = Rotations.serverYaw;
         if (!Modules.get().get(Sprint.class).rageSprint()) return original;
 
         float forward = Math.signum(mc.player.zza);
@@ -149,13 +149,13 @@ public abstract class LivingEntityMixin extends Entity {
 
     @ModifyExpressionValue(method = "updateFallFlyingMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getLookAngle()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 fixFallFlyingLookAngle(Vec3 original) {
-        if ((Object) this == mc.player && Rotations.shouldCorrectPlayerInput()) return Rotations.getServerDirection();
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.getServerDirection();
         return original;
     }
 
     @ModifyExpressionValue(method = "updateFallFlyingMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getXRot()F"))
     private float fixFallFlyingPitch(float original) {
-        if ((Object) this == mc.player && Rotations.shouldCorrectPlayerInput()) return Rotations.serverPitch;
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.serverPitch;
         return original;
     }
 }
