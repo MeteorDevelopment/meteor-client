@@ -186,7 +186,7 @@ public class BowAimbot extends Module {
             if (Math.sqrt(dx * dx + dz * dz) >= horizontalDistance) return ticks;
 
             // A collision or unloaded chunk prevented the simulated arrow from reaching the target distance.
-            if (shouldStop) return estimateFlightTicks(horizontalDistance);
+            if (shouldStop) return estimateFlightTicks(horizontalDistance, velocity);
         }
 
         return 200;
