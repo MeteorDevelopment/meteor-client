@@ -306,12 +306,14 @@ public class Scaffold extends Module {
     }
 
     private boolean place(BlockPos bp) {
+        if (BlockUtils.isPendingPlacement(bp)) return false;
+
         FindItemResult item = InvUtils.findInHotbar(itemStack -> validItem(itemStack, bp));
         if (!item.found()) return false;
 
         if (item.getHand() == null && !autoSwitch.get()) return false;
 
-        if (BlockUtils.place(bp, item, rotate.get(), 50, renderSwing.get(), true)) {
+        if (BlockUtils.placeGcd(bp, item, rotate.get(), 50, renderSwing.get(), true)) {
             // Render block if was placed
             if (render.get())
                 RenderUtils.renderTickingBlock(bp.immutable(), sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);

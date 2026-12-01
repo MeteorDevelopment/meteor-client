@@ -367,7 +367,7 @@ public class Surround extends Module {
 
     private boolean place(BlockPos placePos, FindItemResult block) {
         // Attempt to place
-        boolean placed = BlockUtils.place(placePos, block, rotate.get(), 100, swing.get(), true);
+        boolean placed = BlockUtils.placeGcd(placePos, block, rotate.get(), 100, swing.get(), true);
 
         // Check if the block is being mined
         boolean beingMined = false;
