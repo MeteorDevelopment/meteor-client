@@ -169,19 +169,32 @@ public class InvUtils {
         var gameMode = mc.gameMode;
         int selectedSlot = player.getInventory().getSelectedSlot();
         int savedPreviousSlot = previousSlot;
+        Throwable failure = null;
 
         try {
             if (selectedSlot != slot) {
                 player.getInventory().setSelectedSlot(slot);
-                ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                if (mc.player == player && mc.gameMode == gameMode) {
+                    ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                }
             }
 
             action.run();
+        } catch (RuntimeException | Error exception) {
+            failure = exception;
+            throw exception;
         } finally {
             try {
                 if (player.getInventory().getSelectedSlot() != selectedSlot) {
                     player.getInventory().setSelectedSlot(selectedSlot);
-                    ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                    if (mc.player == player && mc.gameMode == gameMode) {
+                        try {
+                            ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                        } catch (RuntimeException | Error syncException) {
+                            if (failure != null) failure.addSuppressed(syncException);
+                            else throw syncException;
+                        }
+                    }
                 }
             } finally {
                 previousSlot = savedPreviousSlot;
