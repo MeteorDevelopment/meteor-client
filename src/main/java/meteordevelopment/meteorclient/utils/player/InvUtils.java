@@ -174,9 +174,7 @@ public class InvUtils {
         try {
             if (selectedSlot != slot) {
                 player.getInventory().setSelectedSlot(slot);
-                if (mc.player == player && mc.gameMode == gameMode) {
-                    ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
-                }
+                ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
             }
 
             action.run();
