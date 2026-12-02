@@ -138,6 +138,12 @@ public class MiddleClickExtra extends Module {
         itemSlot = result.slot();
         wasHeld = result.isMainHand();
 
+        // Immediate hotbar uses are synchronous, so a scoped swap is safe when swap-back is enabled.
+        if (mode.get().immediate && !wasHeld && result.isHotbar() && !quickSwap.get() && swapBack.get()) {
+            InvUtils.withSlot(itemSlot, () -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
+            return;
+        }
+
         if (!wasHeld) {
             if (!quickSwap.get()) InvUtils.swap(result.slot(), swapBack.get());
             else InvUtils.quickSwap().fromId(selectedSlot).to(itemSlot);
