@@ -156,7 +156,12 @@ public class InvUtils {
         return true;
     }
 
-    /** Runs an action with a temporary hotbar selection without changing an existing deferred swap-back. */
+    /**
+     * Runs an action synchronously with a temporary hotbar selection.
+     * The selected slot and any pending deferred swap-back are restored even if the action throws.
+     *
+     * @return Whether the action could be run. Exceptions thrown by the action are propagated.
+     */
     public static boolean withSlot(int slot, Runnable action) {
         if (mc.player == null || mc.gameMode == null || slot < 0 || slot > 8 || action == null) return false;
 
@@ -164,10 +169,9 @@ public class InvUtils {
         var gameMode = mc.gameMode;
         int selectedSlot = player.getInventory().getSelectedSlot();
         int savedPreviousSlot = previousSlot;
-        boolean changedSlot = selectedSlot != slot;
 
         try {
-            if (changedSlot) {
+            if (selectedSlot != slot) {
                 player.getInventory().setSelectedSlot(slot);
                 ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
             }
@@ -175,7 +179,7 @@ public class InvUtils {
             action.run();
         } finally {
             try {
-                if (changedSlot) {
+                if (player.getInventory().getSelectedSlot() != selectedSlot) {
                     player.getInventory().setSelectedSlot(selectedSlot);
                     ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
                 }
