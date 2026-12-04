@@ -85,7 +85,7 @@ public class Freecam extends Module {
 
     private final Setting<Boolean> toggleOnTeleport = sgGeneral.add(new BoolSetting.Builder()
         .name("toggle-on-teleport")
-        .description("Disables free cam when you got teleported.")
+        .description("Disables free cam when you get teleported.")
         .defaultValue(false)
         .build()
     );
