@@ -449,7 +449,7 @@ public class Freecam extends Module {
                 toggle();
                 info("Toggled off because you took damage.");
             }
-        } else if (event.packet instanceof ClientboundPlayerPositionPacket && toggleOnTeleport.get()) {
+        } else if (event.packet instanceof ClientboundPlayerPositionPacket && isActive() && toggleOnTeleport.get()) {
             toggle();
             info("Toggled off because you were teleported.");
         } else if (event.packet instanceof ClientboundRespawnPacket) {
