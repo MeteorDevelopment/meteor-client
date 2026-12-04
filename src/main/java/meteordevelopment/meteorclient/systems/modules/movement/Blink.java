@@ -60,7 +60,7 @@ public class Blink extends Module {
     private FakePlayerEntity model;
     private volatile boolean sending;
     private boolean cancelled;
-    private boolean sessionActive;
+    private volatile boolean sessionActive;
     private int timer;
 
     public Blink() {
@@ -77,6 +77,7 @@ public class Blink extends Module {
     @Override
     public void onDeactivate() {
         boolean shouldCancel = cancelled;
+        sessionActive = false;
 
         // Always drain local state, even if the player/world is no longer available.
         flushPackets(!shouldCancel);
@@ -87,7 +88,6 @@ public class Blink extends Module {
         }
 
         despawnModel();
-        sessionActive = false;
         cancelled = false;
         timer = 0;
     }
@@ -180,11 +180,12 @@ public class Blink extends Module {
 
     @EventHandler
     private void onLeaveGame(GameLeftEvent event) {
+        // Stop accepting packets before clearing state for the departed connection.
+        sessionActive = false;
         // Never attempt to send stale movement packets after the connection is gone.
         flushPackets(false);
         despawnModel();
 
-        sessionActive = false;
         cancelled = false;
         timer = 0;
     }
