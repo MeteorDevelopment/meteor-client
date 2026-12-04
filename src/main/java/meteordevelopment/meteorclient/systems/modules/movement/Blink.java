@@ -55,11 +55,13 @@ public class Blink extends Module {
     );
 
     private final List<ServerboundMovePlayerPacket> packets = new ArrayList<>();
-    private FakePlayerEntity model;
     private final Vector3d start = new Vector3d();
 
-    private boolean cancelled, sending;
-    private int timer = 0;
+    private FakePlayerEntity model;
+    private volatile boolean sending;
+    private boolean cancelled;
+    private boolean sessionActive;
+    private int timer;
 
     public Blink() {
         super(Categories.Movement, "blink", "Allows you to essentially teleport while suspending motion updates.");
@@ -69,78 +71,122 @@ public class Blink extends Module {
 
     @Override
     public void onActivate() {
-        if (!Utils.canUpdate()) return;
-
-        if (renderOriginal.get()) {
-            model = new FakePlayerEntity(mc.player, mc.player.getGameProfile().name(), 20, true);
-            model.doNotPush = true;
-            model.hideWhenInsideCamera = true;
-            model.noHit = true;
-            model.spawn();
-        }
-
-        Utils.set(start, mc.player.position());
+        beginSession();
     }
 
     @Override
     public void onDeactivate() {
-        if (!Utils.canUpdate()) return;
+        boolean shouldCancel = cancelled;
 
-        dumpPackets(!cancelled);
+        // Always drain local state, even if the player/world is no longer available.
+        flushPackets(!shouldCancel);
 
-        if (cancelled) {
+        if (shouldCancel && Utils.canUpdate()) {
             mc.player.setPos(start.x, start.y, start.z);
             mc.player.setDeltaMovement(Vec3.ZERO);
         }
 
+        despawnModel();
+        sessionActive = false;
         cancelled = false;
+        timer = 0;
+    }
+
+    private void beginSession() {
+        if (!Utils.canUpdate()) {
+            sessionActive = false;
+            return;
+        }
+
+        synchronized (packets) {
+            packets.clear();
+        }
+
+        timer = 0;
+        cancelled = false;
+        Utils.set(start, mc.player.position());
+        sessionActive = true;
+        refreshModel();
+    }
+
+    private void refreshModel() {
+        despawnModel();
+
+        if (!renderOriginal.get() || !Utils.canUpdate()) return;
+
+        model = new FakePlayerEntity(mc.player, mc.player.getGameProfile().name(), 20, true);
+        model.doNotPush = true;
+        model.hideWhenInsideCamera = true;
+        model.noHit = true;
+        model.spawn();
+    }
+
+    private void despawnModel() {
+        if (model == null) return;
+
+        model.despawn();
+        model = null;
     }
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (!Utils.canUpdate()) return;
+        if (!sessionActive || !Utils.canUpdate()) return;
 
         timer++;
 
-        if (delay.get() != 0 && delay.get() <= timer) {
-            onDeactivate();
-            onActivate();
+        int pulseDelay = delay.get();
+        if (pulseDelay > 0 && timer >= pulseDelay) {
+            // Pulse is a packet flush, not a module deactivate/activate cycle.
+            flushPackets(true);
+            Utils.set(start, mc.player.position());
+            refreshModel();
         }
     }
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (!Utils.canUpdate()) return;
-
-        if (sending) return;
-        if (!(event.packet instanceof ServerboundMovePlayerPacket p)) return;
-        event.cancel();
-
-        ServerboundMovePlayerPacket prev = packets.isEmpty() ? null : packets.getLast();
-
-        if (prev != null &&
-            p.isOnGround() == prev.isOnGround() &&
-            p.getYRot(-1) == prev.getYRot(-1) &&
-            p.getXRot(-1) == prev.getXRot(-1) &&
-            p.getX(-1) == prev.getX(-1) &&
-            p.getY(-1) == prev.getY(-1) &&
-            p.getZ(-1) == prev.getZ(-1)
-        ) return;
+        if (!sessionActive || !(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
 
         synchronized (packets) {
-            packets.add(p);
+            // Packets emitted by flushPackets must pass through without being queued again.
+            if (sending) return;
+
+            event.cancel();
+
+            ServerboundMovePlayerPacket previous =
+                packets.isEmpty() ? null : packets.get(packets.size() - 1);
+
+            if (previous != null
+                && packet.isOnGround() == previous.isOnGround()
+                && packet.getYRot(-1) == previous.getYRot(-1)
+                && packet.getXRot(-1) == previous.getXRot(-1)
+                && packet.getX(-1) == previous.getX(-1)
+                && packet.getY(-1) == previous.getY(-1)
+                && packet.getZ(-1) == previous.getZ(-1)) {
+                return;
+            }
+
+            packets.add(packet);
         }
     }
 
     @EventHandler
     private void onJoinGame(GameJoinedEvent event) {
         warning("Blink is currently enabled; you won't be able to interact with anything properly until you disable it!");
+
+        // runInMainMenu allows activation before a world exists.
+        if (!sessionActive) beginSession();
     }
 
     @EventHandler
     private void onLeaveGame(GameLeftEvent event) {
-        dumpPackets(false);
+        // Never attempt to send stale movement packets after the connection is gone.
+        flushPackets(false);
+        despawnModel();
+
+        sessionActive = false;
         cancelled = false;
+        timer = 0;
     }
 
     @Override
@@ -148,19 +194,29 @@ public class Blink extends Module {
         return String.format("%.1f", timer / 20f);
     }
 
-    private void dumpPackets(boolean send) {
-        sending = true;
+    private void flushPackets(boolean send) {
+        List<ServerboundMovePlayerPacket> pending;
+
         synchronized (packets) {
-            if (send) packets.forEach(mc.player.connection::send);
+            if (sending) return;
+
+            sending = true;
+            pending = new ArrayList<>(packets);
             packets.clear();
         }
-        sending = false;
 
-        if (model != null) {
-            model.despawn();
-            model = null;
+        try {
+            if (send && mc.player != null && mc.player.connection != null) {
+                for (ServerboundMovePlayerPacket packet : pending) {
+                    mc.player.connection.send(packet);
+                }
+            }
+        } finally {
+            synchronized (packets) {
+                sending = false;
+            }
+
+            timer = 0;
         }
-
-        timer = 0;
     }
 }
