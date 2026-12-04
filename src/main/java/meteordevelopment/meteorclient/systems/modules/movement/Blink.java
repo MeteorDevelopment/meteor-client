@@ -56,9 +56,10 @@ public class Blink extends Module {
 
     private final List<ServerboundMovePlayerPacket> packets = new ArrayList<>();
     private final Vector3d start = new Vector3d();
+    private final Object flushLock = new Object();
 
     private FakePlayerEntity model;
-    private volatile boolean sending;
+    private boolean sending;
     private boolean cancelled;
     private volatile boolean sessionActive;
     private int timer;
@@ -92,19 +93,22 @@ public class Blink extends Module {
     }
 
     private void beginSession() {
-        if (!Utils.canUpdate()) {
-            sessionActive = false;
-            return;
+        synchronized (flushLock) {
+            if (!Utils.canUpdate()) {
+                sessionActive = false;
+                return;
+            }
+
+            synchronized (packets) {
+                packets.clear();
+            }
+
+            timer = 0;
+            cancelled = false;
+            Utils.set(start, mc.player.position());
+            sessionActive = true;
         }
 
-        synchronized (packets) {
-            packets.clear();
-        }
-
-        timer = 0;
-        cancelled = false;
-        Utils.set(start, mc.player.position());
-        sessionActive = true;
         refreshModel();
     }
 
@@ -144,12 +148,13 @@ public class Blink extends Module {
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (!sessionActive || !(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
 
         synchronized (packets) {
-            // Packets emitted by flushPackets must pass through without being queued again.
-            if (sending) return;
+            // Recheck the lifecycle state while holding the queue lock.
+            if (!sessionActive || sending) return;
 
+            // Packets emitted by flushPackets must pass through without being queued again.
             event.cancel();
 
             ServerboundMovePlayerPacket previous =
@@ -194,28 +199,36 @@ public class Blink extends Module {
     }
 
     private void flushPackets(boolean send) {
-        List<ServerboundMovePlayerPacket> pending;
+        // Serialize flushes and session resets so a concurrent flush cannot be skipped.
+        synchronized (flushLock) {
+            List<ServerboundMovePlayerPacket> pending;
 
-        synchronized (packets) {
-            if (sending) return;
-
-            sending = true;
-            pending = new ArrayList<>(packets);
-            packets.clear();
-        }
-
-        try {
-            if (send && mc.player != null && mc.player.connection != null) {
-                for (ServerboundMovePlayerPacket packet : pending) {
-                    mc.player.connection.send(packet);
-                }
-            }
-        } finally {
             synchronized (packets) {
-                sending = false;
+                sending = true;
+                pending = new ArrayList<>(packets);
+                packets.clear();
             }
 
-            timer = 0;
+            int sent = 0;
+            try {
+                if (send && mc.player != null && mc.player.connection != null) {
+                    for (; sent < pending.size(); sent++) {
+                        mc.player.connection.send(pending.get(sent));
+                    }
+                }
+            } catch (RuntimeException | Error exception) {
+                // Keep the unsent tail ahead of packets collected after this flush.
+                synchronized (packets) {
+                    packets.addAll(0, pending.subList(sent, pending.size()));
+                }
+                throw exception;
+            } finally {
+                synchronized (packets) {
+                    sending = false;
+                }
+
+                timer = 0;
+            }
         }
     }
 }
