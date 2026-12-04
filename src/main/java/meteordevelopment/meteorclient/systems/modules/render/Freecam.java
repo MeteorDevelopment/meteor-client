@@ -33,6 +33,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.util.Mth;
@@ -78,6 +79,13 @@ public class Freecam extends Module {
     private final Setting<Boolean> toggleOnDamage = sgGeneral.add(new BoolSetting.Builder()
         .name("toggle-on-damage")
         .description("Disables freecam when you take damage.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Boolean> toggleOnTeleport = sgGeneral.add(new BoolSetting.Builder()
+        .name("toggle-on-teleport")
+        .description("Disables free cam when you got teleported.")
         .defaultValue(false)
         .build()
     );
@@ -441,6 +449,9 @@ public class Freecam extends Module {
                 toggle();
                 info("Toggled off because you took damage.");
             }
+        } else if (event.packet instanceof ClientboundPlayerPositionPacket && toggleOnTeleport.get()) {
+            toggle();
+            info("Toggled off because you were teleported.");
         } else if (event.packet instanceof ClientboundRespawnPacket) {
             if (isActive()) {
                 toggle();
