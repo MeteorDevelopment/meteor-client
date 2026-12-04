@@ -89,7 +89,6 @@ public class Blink extends Module {
 
         despawnModel();
         cancelled = false;
-        timer = 0;
     }
 
     private void beginSession() {
@@ -187,7 +186,6 @@ public class Blink extends Module {
         despawnModel();
 
         cancelled = false;
-        timer = 0;
     }
 
     @Override
