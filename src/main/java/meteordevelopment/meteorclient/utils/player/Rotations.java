@@ -40,6 +40,9 @@ public class Rotations {
 
     public static boolean rotating = false;
 
+    @Deprecated
+    public static int rotationTimer;
+
     private Rotations() {
     }
 
