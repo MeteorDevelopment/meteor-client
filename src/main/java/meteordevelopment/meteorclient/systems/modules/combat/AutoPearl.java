@@ -287,7 +287,7 @@ public class AutoPearl extends Module {
         if (!rotate.get()) {
             Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());
             Vec3 predicted = simulatePearlLanding(createOutgoingPearl(current));
-            if (predicted == null || predicted.distanceTo(target) > destDistance.get()) return null;
+            if (predicted == null || (limitsEnabled.get() && predicted.distanceTo(target) > destDistance.get())) return null;
             return current;
         }
 
@@ -322,7 +322,7 @@ public class AutoPearl extends Module {
         Vec3 predicted = simulatePearlLanding(createOutgoingPearl(rotation));
         if (predicted == null) return null;
 
-        if (predicted.distanceTo(target) > destDistance.get()) return null;
+        if (limitsEnabled.get() && predicted.distanceTo(target) > destDistance.get()) return null;
         return rotation;
     }
 
