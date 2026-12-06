@@ -62,13 +62,6 @@ public class AutoPearl extends Module {
         .build()
     );
 
-    private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
-        .name("rotate")
-        .description("Uses packet rotations before throwing the pearl.")
-        .defaultValue(true)
-        .build()
-    );
-
     private final Setting<Integer> combatPauseTime = sgGeneral.add(new IntSetting.Builder()
         .name("combat-pause-time")
         .description("Ticks to delay the pearl throw. KillAura remains enabled while waiting.")
@@ -282,15 +275,6 @@ public class AutoPearl extends Module {
     }
 
     private Rotation calculatePearlAngles(Vec3 target) {
-        // With rotation disabled, throw only when the player's existing view
-        // already predicts a landing point close enough to the incoming pearl.
-        if (!rotate.get()) {
-            Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());
-            Vec3 predicted = simulatePearlLanding(createOutgoingPearl(current));
-            if (predicted == null || (limitsEnabled.get() && predicted.distanceTo(target) > destDistance.get())) return null;
-            return current;
-        }
-
         Vec3 eyePosition = mc.player.getEyePosition();
         double dx = target.x - eyePosition.x;
         double dz = target.z - eyePosition.z;
@@ -409,16 +393,11 @@ public class AutoPearl extends Module {
         Rotation rotation = calculatePearlAngles(target);
         if (rotation == null) return;
 
-        if (rotate.get()) {
-            Rotations.rotate(rotation.yaw(), rotation.pitch(), ROTATION_PRIORITY, () -> {
-                // The callback runs after this rotation packet has been sent.
-                // Keep KillAura enabled; its higher-priority requests are already sent.
-                if (isActive() && mc.player != null && mc.gameMode != null) throwPearl();
-            });
-            return;
-        }
-
-        throwPearl();
+        Rotations.rotate(rotation.yaw(), rotation.pitch(), ROTATION_PRIORITY, () -> {
+            // The callback runs after this rotation packet has been sent.
+            // Keep KillAura enabled; its higher-priority requests are already sent.
+            if (isActive() && mc.player != null && mc.gameMode != null) throwPearl();
+        });
     }
 
     private void throwPearl() {
