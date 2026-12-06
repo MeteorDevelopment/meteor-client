@@ -185,15 +185,15 @@ public class InvUtils {
             try {
                 if (player.getInventory().getSelectedSlot() != selectedSlot) {
                     player.getInventory().setSelectedSlot(selectedSlot);
+
+                    // The action may change worlds or disconnect; don't sync through a stale game mode.
                     if (mc.player == player && mc.gameMode == gameMode) {
-                        try {
-                            ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
-                        } catch (RuntimeException | Error syncException) {
-                            if (failure != null) failure.addSuppressed(syncException);
-                            else throw syncException;
-                        }
+                        ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
                     }
                 }
+            } catch (RuntimeException | Error syncException) {
+                if (failure != null) failure.addSuppressed(syncException);
+                else throw syncException;
             } finally {
                 previousSlot = savedPreviousSlot;
             }
