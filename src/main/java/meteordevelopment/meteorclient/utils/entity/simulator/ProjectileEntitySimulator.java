@@ -57,6 +57,8 @@ public class ProjectileEntitySimulator {
     private double gravity;
     private float airDrag, waterDrag;
     private boolean isInWater;
+    private Entity owner;
+    private boolean leftOwner;
 
     public record MotionData(
         float power,
@@ -268,10 +270,21 @@ public class ProjectileEntitySimulator {
         this.isInWater = simulatingEntity.isInWater();
         this.tickCount = simulatingEntity.tickCount;
         this.pierceLevel = 0;
+
+        // Vanilla projectiles cannot hit their owner until they have left the
+        // owner's bounding box. Keep that rule in simulations as well.
+        this.owner = entity.getOwner();
+        this.leftOwner = owner == null;
     }
 
     public SimulationStep tick() {
         tickCount++;
+
+        if (!leftOwner && owner != null
+            && !dimensions.makeBoundingBox(pos.x, pos.y, pos.z).inflate(0.1).intersects(owner.getBoundingBox())) {
+            leftOwner = true;
+        }
+
         ((IVec3) prevPos3d).meteor$set(pos);
 
         // gravity -> drag -> position
@@ -371,7 +384,8 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
+                entity -> (leftOwner || entity != owner)
+                    && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin(),
                 ClipContext.Block.COLLIDER,
                 false,
@@ -405,7 +419,8 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
+                entity -> (leftOwner || entity != owner)
+                    && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin()
             );
 
