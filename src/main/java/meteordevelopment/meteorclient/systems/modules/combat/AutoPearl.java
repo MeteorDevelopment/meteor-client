@@ -286,6 +286,15 @@ public class AutoPearl extends Module {
     }
 
     private Rotation calculatePearlAngles(Vec3 target) {
+        // With rotation disabled, only throw if the player's current view already
+        // produces a trajectory close enough to the incoming pearl's destination.
+        if (!rotate.get()) {
+            Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());
+            Vec3 predicted = simulatePearlLanding(createOutgoingPearl(current));
+            if (predicted == null || predicted.distanceTo(target) > destDistance.get()) return null;
+            return current;
+        }
+
         Vec3 eyePosition = mc.player.getEyePosition();
         double dx = target.x - eyePosition.x;
         double dz = target.z - eyePosition.z;
@@ -294,10 +303,10 @@ public class AutoPearl extends Module {
 
         float yaw = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0f);
         PitchResult best = findBestPitch(yaw, target, -89.0f, 89.0f, 2.0f);
+        if (!Float.isFinite(best.pitch())) return null;
 
         // Compensate for the player's horizontal velocity, which is added to a
-        // thrown pearl's initial motion. Re-solving pitch after yaw correction
-        // accounts for the changed horizontal travel distance.
+        // thrown pearl's initial motion. Re-solve pitch after yaw correction.
         for (int i = 0; i < 2; i++) {
             float correctedYaw = correctYawForPlayerVelocity(target, best.pitch());
             if (Math.abs(Mth.wrapDegrees(correctedYaw - yaw)) < 0.01f) break;
@@ -310,6 +319,7 @@ public class AutoPearl extends Module {
                 Math.min(89.0f, best.pitch() + 2.0f),
                 0.1f
             );
+            if (!Float.isFinite(best.pitch())) return null;
         }
 
         Rotation rotation = new Rotation(yaw, best.pitch());
@@ -324,8 +334,14 @@ public class AutoPearl extends Module {
         float bestPitch = Float.NaN;
         double smallestError = Double.MAX_VALUE;
 
+        // Score the actual collision endpoint for each candidate, not merely the
+        // nearest point on an unobstructed mathematical arc. A wall or entity can
+        // stop a pearl before it reaches that arc's closest point.
         for (float pitch = minPitch; pitch <= maxPitch + 0.0001f; pitch += step) {
-            double error = trajectoryError(yaw, pitch, target);
+            Vec3 landing = simulatePearlLanding(createOutgoingPearl(new Rotation(yaw, pitch)));
+            if (landing == null) continue;
+
+            double error = landing.distanceTo(target);
             if (error < smallestError) {
                 smallestError = error;
                 bestPitch = pitch;
@@ -333,38 +349,6 @@ public class AutoPearl extends Module {
         }
 
         return new PitchResult(bestPitch, smallestError);
-    }
-
-    private double trajectoryError(float yaw, float pitch, Vec3 target) {
-        ThrownEnderpearl projectile = createOutgoingPearl(new Rotation(yaw, pitch));
-        Vec3 position = projectile.position();
-        Vec3 velocity = projectile.getDeltaMovement();
-
-        double startX = position.x;
-        double startZ = position.z;
-        double horizontalTargetDistance = Math.sqrt(
-            square(target.x - startX) + square(target.z - startZ)
-        );
-        double smallestError = position.distanceTo(target);
-
-        for (int tick = 0; tick < MAX_SIMULATED_TICKS; tick++) {
-            Vec3 nextVelocity = velocity.add(0.0, -PEARL_GRAVITY, 0.0).scale(PEARL_DRAG);
-            Vec3 nextPosition = position.add(nextVelocity);
-
-            smallestError = Math.min(smallestError, distanceToSegment(target, position, nextPosition));
-
-            double horizontalTravel = Math.sqrt(
-                square(nextPosition.x - startX) + square(nextPosition.z - startZ)
-            );
-
-            if (horizontalTravel > horizontalTargetDistance + 8.0 && nextVelocity.y < 0.0) break;
-            if (nextPosition.y < target.y - 24.0 && nextVelocity.y < 0.0) break;
-
-            position = nextPosition;
-            velocity = nextVelocity;
-        }
-
-        return smallestError;
     }
 
     private float correctYawForPlayerVelocity(Vec3 target, float pitch) {
@@ -452,21 +436,6 @@ public class AutoPearl extends Module {
         }
 
         return null;
-    }
-
-    private double distanceToSegment(Vec3 target, Vec3 start, Vec3 end) {
-        Vec3 segment = end.subtract(start);
-        double lengthSquared = segment.lengthSqr();
-        if (lengthSquared < 1.0E-7) return start.distanceTo(target);
-
-        double progress = target.subtract(start).dot(segment) / lengthSquared;
-        progress = Math.max(0.0, Math.min(1.0, progress));
-
-        return start.add(segment.scale(progress)).distanceTo(target);
-    }
-
-    private double square(double value) {
-        return value * value;
     }
 
     private void scheduleThrow(Vec3 target) {
