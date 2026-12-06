@@ -7,11 +7,17 @@ package meteordevelopment.meteorclient.systems.modules.combat;
 
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.settings.*;
+import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.DoubleSetting;
+import meteordevelopment.meteorclient.settings.EnumSetting;
+import meteordevelopment.meteorclient.settings.IntSetting;
+import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
@@ -21,10 +27,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -33,29 +39,57 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoPearl extends Module {
     private static final int MAX_SIMULATED_TICKS = 240;
+    private static final double PEARL_SPEED = 1.5;
+    private static final double PEARL_GRAVITY = 0.03;
+    private static final double PEARL_AIR_DRAG = 0.99;
 
-    public enum Mode { Trigger, Target }
+    public enum Mode {
+        Trigger,
+        Target
+    }
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgLimits = settings.createGroup("Limits");
 
     private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
         .name("mode")
+        .description("Trigger for eligible incoming pearls or only for the current KillAura target.")
         .defaultValue(Mode.Trigger)
         .build()
     );
 
     private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
         .name("rotate")
+        .description("Uses packet rotations before throwing the pearl.")
         .defaultValue(true)
         .build()
     );
 
-    private final Setting<Integer> slotResetDelay = sgGeneral.add(new IntSetting.Builder()
-        .name("slot-reset-delay")
+    private final Setting<Integer> combatPauseTime = sgGeneral.add(new IntSetting.Builder()
+        .name("combat-pause-time")
+        .description("Ticks to pause KillAura before the pearl throw.")
+        .defaultValue(0)
+        .range(0, 40)
+        .sliderMax(20)
+        .build()
+    );
+
+    private final Setting<Integer> slotResetDelayMin = sgGeneral.add(new IntSetting.Builder()
+        .name("slot-reset-delay-min")
+        .description("Minimum delay before restoring the selected hotbar slot.")
+        .defaultValue(0)
+        .range(0, 40)
+        .sliderMax(20)
+        .build()
+    );
+
+    private final Setting<Integer> slotResetDelayMax = sgGeneral.add(new IntSetting.Builder()
+        .name("slot-reset-delay-max")
+        .description("Maximum delay before restoring the selected hotbar slot.")
         .defaultValue(0)
         .range(0, 40)
         .sliderMax(20)
@@ -64,12 +98,14 @@ public class AutoPearl extends Module {
 
     private final Setting<Boolean> limitsEnabled = sgLimits.add(new BoolSetting.Builder()
         .name("enabled")
+        .description("Enables incoming pearl angle and distance checks.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Integer> angleLimit = sgLimits.add(new IntSetting.Builder()
         .name("angle")
+        .description("Maximum angle from the crosshair at which an incoming pearl can trigger.")
         .defaultValue(180)
         .range(0, 180)
         .sliderRange(0, 180)
@@ -79,17 +115,19 @@ public class AutoPearl extends Module {
 
     private final Setting<Double> minDistance = sgLimits.add(new DoubleSetting.Builder()
         .name("min-distance")
-        .defaultValue(8.0)
+        .description("Minimum distance from the predicted landing point to the player.")
+        .defaultValue(0.0)
         .min(0.0)
-        .max(30.0)
-        .sliderMax(20.0)
+        .max(10.0)
+        .sliderMax(10.0)
         .visible(limitsEnabled::get)
         .build()
     );
 
     private final Setting<Double> destDistance = sgLimits.add(new DoubleSetting.Builder()
         .name("destination-distance")
-        .defaultValue(8.0)
+        .description("Maximum allowed error between the incoming and simulated pearl landing points.")
+        .defaultValue(4.0)
         .min(0.0)
         .max(30.0)
         .sliderMax(20.0)
@@ -100,30 +138,43 @@ public class AutoPearl extends Module {
     private record ThrowTask(float yaw, float pitch) {}
 
     private final Deque<ThrowTask> queue = new ArrayDeque<>();
+
+    private ThrowTask pendingTask;
+    private int combatPauseTimer;
+    private boolean killAuraWasPaused;
+
     private int pendingSlotReset = -1;
-    private int resetTimer = 0;
+    private int resetTimer;
 
     public AutoPearl() {
-        super(Categories.Combat, "auto-pearl", "Aims and throws an ender pearl at an enemy's pearl trajectory.");
+        super(Categories.Combat, "auto-pearl", "Predicts incoming enemy pearl trajectories and throws a pearl toward their landing point.");
     }
 
     @Override
     public void onDeactivate() {
         queue.clear();
+        pendingTask = null;
+        combatPauseTimer = 0;
         resetPendingSlot();
+        resumeKillAura();
     }
 
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
         if (mc.player == null || mc.level == null) return;
-        if (!(event.packet instanceof ClientboundAddEntityPacket packet) || packet.getType() != EntityType.ENDER_PEARL) return;
+        if (!(event.packet instanceof ClientboundAddEntityPacket packet)) return;
+        if (packet.getType() != EntityTypes.ENDER_PEARL) return;
         if (!InvUtils.findInHotbar(Items.ENDER_PEARL).found()) return;
 
         Entity created = packet.getType().create(mc.level, EntitySpawnReason.SPAWN_ITEM_USE);
-        if (!(created instanceof ThrownEnderpearl pearlEntity)) return;
+        if (!(created instanceof ThrownEnderpearl pearl)) return;
 
-        pearlEntity.recreateFromPacket(packet);
-        proceedPearl(pearlEntity, packet.getMovement(), new Vec3(packet.getX(), packet.getY(), packet.getZ()));
+        pearl.recreateFromPacket(packet);
+        processIncomingPearl(
+            pearl,
+            packet.getMovement(),
+            new Vec3(packet.getX(), packet.getY(), packet.getZ())
+        );
     }
 
     @EventHandler
@@ -135,183 +186,168 @@ public class AutoPearl extends Module {
             else resetTimer--;
         }
 
-        ThrowTask task = queue.pollFirst();
-        if (task == null) return;
-
-        FindItemResult pearl = InvUtils.findInHotbar(Items.ENDER_PEARL);
-        if (!pearl.found()) return;
-
-        if (rotate.get()) {
-            Rotations.rotate(task.yaw, task.pitch, 50, () -> throwPearl(pearl));
-        } else {
-            float prevYaw = mc.player.getYRot();
-            float prevPitch = mc.player.getXRot();
-            mc.player.setYRot(task.yaw);
-            mc.player.setXRot(task.pitch);
-            throwPearl(pearl);
-            mc.player.setYRot(prevYaw);
-            mc.player.setXRot(prevPitch);
-        }
-    }
-
-    private void throwPearl(FindItemResult pearl) {
-        if (mc.player == null || mc.gameMode == null) return;
-
-        if (pearl.isOffhand()) {
-            mc.gameMode.useItem(mc.player, InteractionHand.OFF_HAND);
-            mc.player.swing(InteractionHand.OFF_HAND);
-        } else {
-            int prevSlot = mc.player.getInventory().getSelectedSlot();
-            if (!InvUtils.swap(pearl.slot(), false)) return;
-
-            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-            mc.player.swing(InteractionHand.MAIN_HAND);
-
-            if (slotResetDelay.get() == 0) InvUtils.swap(prevSlot, false);
-            else {
-                pendingSlotReset = prevSlot;
-                resetTimer = slotResetDelay.get();
+        if (pendingTask != null) {
+            if (combatPauseTimer > 0) {
+                combatPauseTimer--;
+                return;
             }
+
+            ThrowTask ready = pendingTask;
+            pendingTask = null;
+            scheduleThrow(ready);
+            return;
+        }
+
+        ThrowTask next = queue.pollFirst();
+        if (next == null) return;
+
+        pendingTask = next;
+        combatPauseTimer = combatPauseTime.get();
+
+        if (combatPauseTimer > 0) pauseKillAura();
+        else {
+            pendingTask = null;
+            scheduleThrow(next);
         }
     }
 
-    private void resetPendingSlot() {
-        if (pendingSlotReset != -1 && mc.player != null) {
-            InvUtils.swap(pendingSlotReset, false);
-            pendingSlotReset = -1;
-            resetTimer = 0;
-        }
-    }
-
-    private void proceedPearl(ThrownEnderpearl pearl, Vec3 velocity, Vec3 pearlPos) {
-        if (!canTrigger(pearl, pearlPos)) return;
+    private void processIncomingPearl(ThrownEnderpearl pearl, Vec3 velocity, Vec3 pearlPosition) {
+        if (!canTrigger(pearl, pearlPosition)) return;
 
         Entity owner = pearl.getOwner() != null ? pearl.getOwner() : mc.player;
-        Vec3 destination = simulatePearlLanding(owner, pearlPos, velocity);
+        Vec3 destination = simulatePearlLanding(pearl, owner, pearlPosition, velocity);
         if (destination == null) return;
+
         if (limitsEnabled.get() && destination.closerThan(mc.player.position(), minDistance.get())) return;
 
-        ThrowTask angles = calculatePearlAngles(destination);
-        if (angles == null || !canThrow(angles, destination)) return;
-        if (queue.isEmpty()) queue.add(angles);
+        ThrowTask rotation = calculatePearlAngles(destination);
+        if (rotation == null || !canReachDestination(rotation, destination)) return;
+
+        if (queue.isEmpty() && pendingTask == null) queue.addLast(rotation);
     }
 
-    private boolean canTrigger(ThrownEnderpearl pearl, Vec3 pearlPos) {
+    private boolean canTrigger(ThrownEnderpearl pearl, Vec3 pearlPosition) {
         if (limitsEnabled.get()) {
-            Vec3 lookVec = mc.player.getViewVector(1.0f);
-            Vec3 toPearl = pearlPos.subtract(mc.player.getEyePosition()).normalize();
-            if (Math.cos(Math.toRadians(angleLimit.get())) > lookVec.dot(toPearl)) return false;
+            Vec3 lookDirection = mc.player.getViewVector(1.0f);
+            Vec3 directionToPearl = pearlPosition.subtract(mc.player.getEyePosition()).normalize();
+            double minimumDot = Math.cos(Math.toRadians(angleLimit.get()));
+
+            if (minimumDot > lookDirection.dot(directionToPearl)) return false;
         }
 
         Entity owner = pearl.getOwner();
-        if (owner == null) {
-            Player closest = null;
-            double closestDist = 9.0;
-            for (Player player : mc.level.players()) {
-                double distance = player.getEyePosition().distanceToSqr(pearlPos);
-                if (distance < closestDist) {
-                    closestDist = distance;
-                    closest = player;
-                }
-            }
-            owner = closest;
-        }
 
         if (owner == null) return mode.get() == Mode.Trigger;
         if (owner == mc.player) return false;
-        if (!(owner instanceof Player player) || !Friends.get().shouldAttack(player)) return false;
 
-        return switch (mode.get()) {
-            case Trigger -> true;
-            case Target -> {
-                KillAura killAura = Modules.get().get(KillAura.class);
-                yield killAura != null && killAura.isActive() && killAura.getTarget() == owner;
-            }
-        };
+        if (mode.get() == Mode.Target) {
+            KillAura killAura = Modules.get().get(KillAura.class);
+            return killAura != null && killAura.isActive() && killAura.getTarget() == owner;
+        }
+
+        return owner instanceof Player player && Friends.get().shouldAttack(player);
     }
 
-    private boolean canThrow(ThrowTask angles, Vec3 targetDestination) {
+    private boolean canReachDestination(ThrowTask rotation, Vec3 targetDestination) {
         if (!limitsEnabled.get()) return true;
 
-        Vec3 initialVel = Vec3.directionFromRotation(angles.pitch, angles.yaw).scale(1.5).add(mc.player.getDeltaMovement());
-        Vec3 simulatedLanding = simulatePearlLanding(mc.player, mc.player.getEyePosition(), initialVel);
-        return simulatedLanding != null && simulatedLanding.distanceTo(targetDestination) <= destDistance.get();
+        Vec3 initialVelocity = Vec3.directionFromRotation(rotation.pitch, rotation.yaw)
+            .scale(PEARL_SPEED)
+            .add(mc.player.getDeltaMovement());
+
+        Entity created = EntityTypes.ENDER_PEARL.create(mc.level, EntitySpawnReason.SPAWN_ITEM_USE);
+        if (!(created instanceof ThrownEnderpearl simulatedPearl)) return false;
+
+        simulatedPearl.setOwner(mc.player);
+        Vec3 start = mc.player.getEyePosition();
+        simulatedPearl.setPos(start.x, start.y, start.z);
+
+        Vec3 predicted = simulatePearlLanding(simulatedPearl, mc.player, start, initialVelocity);
+        return predicted != null && predicted.distanceTo(targetDestination) <= destDistance.get();
     }
 
-    private Vec3 simulatePearlLanding(Entity owner, Vec3 pearlPos, Vec3 velocity) {
-        Vec3 pos = pearlPos;
-        Vec3 vel = velocity;
+    private Vec3 simulatePearlLanding(ThrownEnderpearl projectile, Entity owner, Vec3 startPosition, Vec3 startVelocity) {
+        Vec3 position = startPosition;
+        Vec3 velocity = startVelocity;
 
         for (int tick = 0; tick < MAX_SIMULATED_TICKS; tick++) {
-            Vec3 nextPos = pos.add(vel);
+            Vec3 nextVelocity = velocity.add(0.0, -PEARL_GRAVITY, 0.0).scale(PEARL_AIR_DRAG);
+            Vec3 nextPosition = position.add(nextVelocity);
 
             HitResult blockHit = mc.level.clip(new ClipContext(
-                pos,
-                nextPos,
+                position,
+                nextPosition,
                 ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE,
-                owner
+                projectile
             ));
+
             if (blockHit.getType() != HitResult.Type.MISS) return blockHit.getLocation();
 
-            AABB searchBox = owner.getBoundingBox()
-                .move(pos.subtract(owner.position()))
-                .expandTowards(nextPos.subtract(pos))
-                .inflate(0.3);
+            AABB projectileBox = projectile.getBoundingBox()
+                .move(position.subtract(projectile.position()))
+                .expandTowards(nextPosition.subtract(position))
+                .inflate(1.0);
 
-            var entityHit = ProjectileUtil.getEntityHitResult(
-                owner,
-                pos,
-                nextPos,
-                searchBox,
-                entity -> !entity.isSpectator() && entity.isPickable() && entity != owner,
-                vel.lengthSqr()
+            HitResult entityHit = ProjectileUtil.getEntityHitResult(
+                projectile,
+                position,
+                nextPosition,
+                projectileBox,
+                entity -> entity != owner && entity != projectile && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
+                nextVelocity.lengthSqr()
             );
+
             if (entityHit != null) return entityHit.getLocation();
 
-            pos = nextPos;
-            vel = vel.scale(0.99).subtract(0, 0.03, 0);
+            position = nextPosition;
+            velocity = nextVelocity;
         }
 
         return null;
     }
 
     private ThrowTask calculatePearlAngles(Vec3 target) {
-        Vec3 eyePos = mc.player.getEyePosition();
-        double dx = target.x - eyePos.x;
-        double dy = target.y - eyePos.y;
-        double dz = target.z - eyePos.z;
-        double horizontalDist = Math.sqrt(dx * dx + dz * dz);
+        Vec3 eyePosition = mc.player.getEyePosition();
+        double dx = target.x - eyePosition.x;
+        double dy = target.y - eyePosition.y;
+        double dz = target.z - eyePosition.z;
+
+        double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0f;
 
-        float bestPitch = findBestPitch(-89.0f, 89.0f, 0.5f, horizontalDist, dy);
-        if (Float.isNaN(bestPitch)) return null;
+        float pitch = findPitch(-89.0f, 89.0f, 0.5f, horizontalDistance, dy);
+        if (Float.isNaN(pitch)) return null;
 
-        bestPitch = findBestPitch(bestPitch - 0.5f, bestPitch + 0.5f, 0.05f, horizontalDist, dy);
-        return Float.isNaN(bestPitch) ? null : new ThrowTask(Mth.wrapDegrees(yaw), bestPitch);
+        pitch = findPitch(pitch - 0.5f, pitch + 0.5f, 0.05f, horizontalDistance, dy);
+        if (Float.isNaN(pitch)) return null;
+
+        return new ThrowTask(Mth.wrapDegrees(yaw), pitch);
     }
 
-    private float findBestPitch(float minPitch, float maxPitch, float step, double horizontalDist, double dy) {
+    private float findPitch(float minPitch, float maxPitch, float step, double horizontalDistance, double verticalDistance) {
         float bestPitch = Float.NaN;
-        double bestError = 3.0;
+        double smallestError = 3.0;
 
         for (float pitch = minPitch; pitch <= maxPitch; pitch += step) {
-            double rad = Math.toRadians(-pitch);
-            double vy = Math.sin(rad) * 1.5;
-            double vh = Math.cos(rad) * 1.5;
-            double simY = 0;
-            double simH = 0;
+            double radians = Math.toRadians(-pitch);
+            double horizontalVelocity = Math.cos(radians) * PEARL_SPEED;
+            double verticalVelocity = Math.sin(radians) * PEARL_SPEED;
+
+            double simulatedHorizontal = 0.0;
+            double simulatedVertical = 0.0;
 
             for (int tick = 0; tick < MAX_SIMULATED_TICKS; tick++) {
-                simH += vh;
-                simY += vy;
-                vh *= 0.99;
-                vy = vy * 0.99 - 0.03;
+                horizontalVelocity *= PEARL_AIR_DRAG;
+                verticalVelocity = (verticalVelocity - PEARL_GRAVITY) * PEARL_AIR_DRAG;
 
-                if (simH >= horizontalDist) {
-                    double error = Math.abs(simY - dy);
-                    if (error < bestError) {
-                        bestError = error;
+                simulatedHorizontal += horizontalVelocity;
+                simulatedVertical += verticalVelocity;
+
+                if (simulatedHorizontal >= horizontalDistance) {
+                    double error = Math.abs(simulatedVertical - verticalDistance);
+                    if (error < smallestError) {
+                        smallestError = error;
                         bestPitch = pitch;
                     }
                     break;
@@ -320,5 +356,91 @@ public class AutoPearl extends Module {
         }
 
         return bestPitch;
+    }
+
+    private void scheduleThrow(ThrowTask task) {
+        if (rotate.get()) {
+            Rotations.rotate(task.yaw, task.pitch, 50, () -> {
+                if (isActive()) throwPearl();
+                resumeKillAura();
+            });
+            return;
+        }
+
+        float previousYaw = mc.player.getYRot();
+        float previousPitch = mc.player.getXRot();
+
+        mc.player.setYRot(task.yaw);
+        mc.player.setXRot(task.pitch);
+        throwPearl();
+        mc.player.setYRot(previousYaw);
+        mc.player.setXRot(previousPitch);
+
+        resumeKillAura();
+    }
+
+    private void throwPearl() {
+        if (mc.player == null || mc.gameMode == null) return;
+
+        FindItemResult pearl = InvUtils.findInHotbar(Items.ENDER_PEARL);
+        if (!pearl.found()) return;
+
+        if (pearl.isOffhand()) {
+            mc.gameMode.useItem(mc.player, InteractionHand.OFF_HAND);
+            mc.player.swing(
+                InteractionHand.OFF_HAND,
+                mc.player.getItemInHand(InteractionHand.OFF_HAND).getInteractAnimation(),
+                false
+            );
+            return;
+        }
+
+        int previousSlot = mc.player.getInventory().getSelectedSlot();
+        if (!InvUtils.swap(pearl.slot(), false)) return;
+
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        mc.player.swing(
+            InteractionHand.MAIN_HAND,
+            mc.player.getItemInHand(InteractionHand.MAIN_HAND).getInteractAnimation(),
+            false
+        );
+
+        if (pearl.slot() == previousSlot) return;
+
+        int minimumDelay = Math.min(slotResetDelayMin.get(), slotResetDelayMax.get());
+        int maximumDelay = Math.max(slotResetDelayMin.get(), slotResetDelayMax.get());
+        int delay = ThreadLocalRandom.current().nextInt(minimumDelay, maximumDelay + 1);
+
+        if (delay == 0) InvUtils.swap(previousSlot, false);
+        else {
+            pendingSlotReset = previousSlot;
+            resetTimer = delay;
+        }
+    }
+
+    private void pauseKillAura() {
+        KillAura killAura = Modules.get().get(KillAura.class);
+        if (killAura != null && killAura.isActive()) {
+            killAura.disable();
+            killAuraWasPaused = true;
+        }
+    }
+
+    private void resumeKillAura() {
+        if (!killAuraWasPaused) return;
+
+        KillAura killAura = Modules.get().get(KillAura.class);
+        if (killAura != null && !killAura.isActive()) killAura.enable();
+
+        killAuraWasPaused = false;
+    }
+
+    private void resetPendingSlot() {
+        if (pendingSlotReset == -1) return;
+
+        if (mc.player != null) InvUtils.swap(pendingSlotReset, false);
+
+        pendingSlotReset = -1;
+        resetTimer = 0;
     }
 }
