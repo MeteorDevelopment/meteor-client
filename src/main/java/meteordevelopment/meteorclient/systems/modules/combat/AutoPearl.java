@@ -214,13 +214,18 @@ public class AutoPearl extends Module {
     private void processIncomingPearl(ThrownEnderpearl pearl, Vec3 velocity, Vec3 pearlPosition) {
         if (!canTrigger(pearl, pearlPosition)) return;
 
-        Entity owner = pearl.getOwner() != null ? pearl.getOwner() : mc.player;
+        // Keep a null owner when the spawn packet arrives before the owner entity is tracked.
+        // In that case the local player must remain collidable during trajectory simulation.
+        Entity owner = pearl.getOwner();
         Vec3 destination = simulatePearlLanding(pearl, owner, pearlPosition, velocity);
         if (destination == null) return;
 
         if (limitsEnabled.get() && destination.closerThan(mc.player.position(), minDistance.get())) return;
 
-        ThrowTask rotation = calculatePearlAngles(destination);
+        ThrowTask rotation = rotate.get()
+            ? calculatePearlAngles(destination)
+            : new ThrowTask(mc.player.getYRot(), mc.player.getXRot());
+
         if (rotation == null || !canReachDestination(rotation, destination)) return;
 
         if (queue.isEmpty() && pendingTask == null) queue.addLast(rotation);
@@ -310,48 +315,45 @@ public class AutoPearl extends Module {
     private ThrowTask calculatePearlAngles(Vec3 target) {
         Vec3 eyePosition = mc.player.getEyePosition();
         double dx = target.x - eyePosition.x;
-        double dy = target.y - eyePosition.y;
         double dz = target.z - eyePosition.z;
-
-        double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0f;
 
-        float pitch = findPitch(-89.0f, 89.0f, 0.5f, horizontalDistance, dy);
+        // Include the player's current velocity when solving the launch angle.
+        float pitch = findPitch(-89.0f, 89.0f, 0.5f, target, yaw);
         if (Float.isNaN(pitch)) return null;
 
-        pitch = findPitch(pitch - 0.5f, pitch + 0.5f, 0.05f, horizontalDistance, dy);
+        pitch = findPitch(pitch - 0.5f, pitch + 0.5f, 0.05f, target, yaw);
         if (Float.isNaN(pitch)) return null;
 
         return new ThrowTask(Mth.wrapDegrees(yaw), pitch);
     }
 
-    private float findPitch(float minPitch, float maxPitch, float step, double horizontalDistance, double verticalDistance) {
+    private float findPitch(float minPitch, float maxPitch, float step, Vec3 target, float yaw) {
         float bestPitch = Float.NaN;
         double smallestError = 3.0;
+        Vec3 start = mc.player.getEyePosition();
+        Vec3 playerVelocity = mc.player.getDeltaMovement();
 
         for (float pitch = minPitch; pitch <= maxPitch; pitch += step) {
-            double radians = Math.toRadians(-pitch);
-            double horizontalVelocity = Math.cos(radians) * PEARL_SPEED;
-            double verticalVelocity = Math.sin(radians) * PEARL_SPEED;
+            Vec3 velocity = Vec3.directionFromRotation(pitch, yaw)
+                .scale(PEARL_SPEED)
+                .add(playerVelocity);
 
-            double simulatedHorizontal = 0.0;
-            double simulatedVertical = 0.0;
+            Vec3 position = start;
+            double closestError = Double.POSITIVE_INFINITY;
 
             for (int tick = 0; tick < MAX_SIMULATED_TICKS; tick++) {
-                horizontalVelocity *= PEARL_AIR_DRAG;
-                verticalVelocity = (verticalVelocity - PEARL_GRAVITY) * PEARL_AIR_DRAG;
+                velocity = velocity.add(0.0, -PEARL_GRAVITY, 0.0).scale(PEARL_AIR_DRAG);
+                position = position.add(velocity);
 
-                simulatedHorizontal += horizontalVelocity;
-                simulatedVertical += verticalVelocity;
+                double error = position.distanceTo(target);
+                if (error < closestError) closestError = error;
+                if (closestError <= 0.05) break;
+            }
 
-                if (simulatedHorizontal >= horizontalDistance) {
-                    double error = Math.abs(simulatedVertical - verticalDistance);
-                    if (error < smallestError) {
-                        smallestError = error;
-                        bestPitch = pitch;
-                    }
-                    break;
-                }
+            if (closestError < smallestError) {
+                smallestError = closestError;
+                bestPitch = pitch;
             }
         }
 
@@ -359,6 +361,9 @@ public class AutoPearl extends Module {
     }
 
     private void scheduleThrow(ThrowTask task) {
+        // Temporarily pause KillAura so it cannot overwrite the pearl rotation.
+        pauseKillAura();
+
         if (rotate.get()) {
             Rotations.rotate(task.yaw, task.pitch, 50, () -> {
                 if (isActive()) throwPearl();
@@ -367,15 +372,8 @@ public class AutoPearl extends Module {
             return;
         }
 
-        float previousYaw = mc.player.getYRot();
-        float previousPitch = mc.player.getXRot();
-
-        mc.player.setYRot(task.yaw);
-        mc.player.setXRot(task.pitch);
+        // Without rotation, only throw along the player's real current view direction.
         throwPearl();
-        mc.player.setYRot(previousYaw);
-        mc.player.setXRot(previousPitch);
-
         resumeKillAura();
     }
 
