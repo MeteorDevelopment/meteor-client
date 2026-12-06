@@ -250,6 +250,7 @@ public class AutoPearl extends Module {
         if (!canTrigger(owner, pearlPosition)) return;
 
         ThrownEnderpearl pearl = new ThrownEnderpearl(mc.level, owner, Items.ENDER_PEARL.getDefaultInstance());
+        pearl.setOwner(owner);
         pearl.setPos(pearlPosition.x, pearlPosition.y, pearlPosition.z);
         pearl.setDeltaMovement(velocity);
 
@@ -372,6 +373,7 @@ public class AutoPearl extends Module {
             mc.player,
             Items.ENDER_PEARL.getDefaultInstance()
         );
+        projectile.setOwner(mc.player);
 
         Vec3 movement = mc.player.getKnownMovement();
         Vec3 velocity = Vec3.directionFromRotation(rotation.pitch(), rotation.yaw())
