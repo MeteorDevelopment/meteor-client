@@ -114,7 +114,7 @@ public class AutoPearl extends Module {
     private final Setting<Double> minDistance = sgLimits.add(new DoubleSetting.Builder()
         .name("min-distance")
         .description("Minimum distance from the predicted landing point to the player.")
-        .defaultValue(0.0)
+        .defaultValue(1.5)
         .min(0.0)
         .max(10.0)
         .sliderMax(10.0)
