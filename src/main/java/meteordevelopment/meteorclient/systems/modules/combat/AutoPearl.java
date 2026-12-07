@@ -40,7 +40,10 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoPearl extends Module {
     private static final int MAX_SIMULATED_TICKS = 240;
+    private static final int MAX_QUEUED_PEARLS = 16;
+    private static final int MAX_INCOMING_PER_TICK = 4;
     private static final float PEARL_SPEED = 1.5f;
+    private static final float FINE_PITCH_STEP = 0.5f;
 
     // Meteor processes rotations from highest to lowest priority, sending later
     // rotations after earlier ones. This priority makes the pearl rotation the
@@ -129,14 +132,15 @@ public class AutoPearl extends Module {
     );
 
     private record IncomingPearl(int ownerId, Vec3 position, Vec3 velocity, int retries) {}
+    private record PendingTarget(Vec3 position, int ownerId, Mode mode) {}
     private record Rotation(float yaw, float pitch) {}
     private record PitchResult(float pitch, double error) {}
 
     private final Deque<IncomingPearl> incomingPearls = new ArrayDeque<>();
-    private final Deque<Vec3> queue = new ArrayDeque<>();
+    private final Deque<PendingTarget> queue = new ArrayDeque<>();
     private final ProjectileEntitySimulator simulator = new ProjectileEntitySimulator();
 
-    private Vec3 pendingTarget;
+    private PendingTarget pendingTarget;
     private int throwDelayTimer;
 
     private int pendingSlotReset = -1;
@@ -172,7 +176,9 @@ public class AutoPearl extends Module {
         // PacketEvent.Receive can run on Netty's thread. Only transfer immutable
         // packet data here; resolve entities and access the world on the client thread.
         mc.execute(() -> {
-            if (isActive()) incomingPearls.addLast(incoming);
+            if (isActive() && incomingPearls.size() < MAX_QUEUED_PEARLS) {
+                incomingPearls.addLast(incoming);
+            }
         });
     }
 
@@ -188,18 +194,25 @@ public class AutoPearl extends Module {
         }
 
         if (pendingTarget != null) {
+            if (!isTargetValid(pendingTarget)) {
+                pendingTarget = null;
+                throwDelayTimer = 0;
+                return;
+            }
+
             if (throwDelayTimer > 0) {
                 throwDelayTimer--;
                 if (throwDelayTimer > 0) return;
             }
 
-            Vec3 target = pendingTarget;
+            PendingTarget target = pendingTarget;
             pendingTarget = null;
+            throwDelayTimer = 0;
             scheduleThrow(target);
             return;
         }
 
-        Vec3 nextTarget = queue.pollFirst();
+        PendingTarget nextTarget = queue.pollFirst();
         if (nextTarget == null) return;
 
         pendingTarget = nextTarget;
@@ -208,11 +221,24 @@ public class AutoPearl extends Module {
         if (throwDelayTimer > 0) return;
 
         pendingTarget = null;
+        throwDelayTimer = 0;
         scheduleThrow(nextTarget);
     }
 
     private void processIncomingPearls() {
-        int entriesToProcess = incomingPearls.size();
+        // Only keep one actionable target. Additional incoming pearls are ignored
+        // while a target is queued or a delayed throw is pending.
+        if (pendingTarget != null || !queue.isEmpty()) {
+            incomingPearls.clear();
+            return;
+        }
+
+        if (!InvUtils.findInHotbar(Items.ENDER_PEARL).found()) {
+            incomingPearls.clear();
+            return;
+        }
+
+        int entriesToProcess = Math.min(incomingPearls.size(), MAX_INCOMING_PER_TICK);
 
         while (entriesToProcess-- > 0) {
             IncomingPearl incoming = incomingPearls.pollFirst();
@@ -233,14 +259,12 @@ public class AutoPearl extends Module {
             }
 
             if (!(entity instanceof Player owner) || owner == mc.player) continue;
-            if (!InvUtils.findInHotbar(Items.ENDER_PEARL).found()) continue;
-
-            processIncomingPearl(owner, incoming.position(), incoming.velocity());
+            if (processIncomingPearl(owner, incoming.position(), incoming.velocity())) return;
         }
     }
 
-    private void processIncomingPearl(Player owner, Vec3 pearlPosition, Vec3 velocity) {
-        if (!canTrigger(owner, pearlPosition)) return;
+    private boolean processIncomingPearl(Player owner, Vec3 pearlPosition, Vec3 velocity) {
+        if (!canTrigger(owner, pearlPosition)) return false;
 
         ThrownEnderpearl pearl = new ThrownEnderpearl(mc.level, owner, Items.ENDER_PEARL.getDefaultInstance());
         pearl.setOwner(owner);
@@ -248,13 +272,27 @@ public class AutoPearl extends Module {
         pearl.setDeltaMovement(velocity);
 
         Vec3 destination = simulatePearlLanding(pearl);
-        if (destination == null) return;
+        if (destination == null) return false;
 
-        if (limitsEnabled.get() && destination.closerThan(mc.player.position(), minDistance.get())) return;
+        if (limitsEnabled.get() && destination.closerThan(mc.player.position(), minDistance.get())) return false;
 
-        // Store the landing point, not yaw/pitch. The player can move during the
-        // optional delay, so solve the outgoing trajectory immediately before use.
-        if (queue.isEmpty() && pendingTarget == null) queue.addLast(destination);
+        // Keep the owner so Target mode can be revalidated after the optional delay.
+        queue.addLast(new PendingTarget(destination, owner.getId(), mode.get()));
+        return true;
+    }
+
+    private boolean isTargetValid(PendingTarget target) {
+        if (mc.level == null) return false;
+
+        Entity entity = mc.level.getEntity(target.ownerId());
+        if (!(entity instanceof Player owner) || !owner.isAlive()) return false;
+
+        if (target.mode() == Mode.Target) {
+            KillAura killAura = Modules.get().get(KillAura.class);
+            return killAura != null && killAura.isActive() && killAura.getTarget() == owner;
+        }
+
+        return Friends.get().shouldAttack(owner);
     }
 
     private boolean canTrigger(Player owner, Vec3 pearlPosition) {
@@ -285,29 +323,28 @@ public class AutoPearl extends Module {
         PitchResult best = findBestPitch(yaw, target, -89.0f, 89.0f, 4.0f);
         if (!Float.isFinite(best.pitch())) return null;
 
-        // Correct yaw for lateral player motion, then refine the pitch near the
-        // best coarse result using full world collision simulation.
+        // Correct yaw for lateral player motion and always refine pitch, even when
+        // no yaw correction is needed. The fine search also supplies the final error,
+        // so an additional full projectile simulation is unnecessary.
         for (int i = 0; i < 2; i++) {
             float correctedYaw = correctYawForPlayerVelocity(target, best.pitch());
-            if (Math.abs(Mth.wrapDegrees(correctedYaw - yaw)) < 0.01f) break;
-
+            boolean yawChanged = Math.abs(Mth.wrapDegrees(correctedYaw - yaw)) >= 0.01f;
             yaw = correctedYaw;
+
             best = findBestPitch(
                 yaw,
                 target,
                 Math.max(-89.0f, best.pitch() - 4.0f),
                 Math.min(89.0f, best.pitch() + 4.0f),
-                0.25f
+                FINE_PITCH_STEP
             );
             if (!Float.isFinite(best.pitch())) return null;
+
+            if (!yawChanged) break;
         }
 
-        Rotation rotation = new Rotation(yaw, best.pitch());
-        Vec3 predicted = simulatePearlLanding(createOutgoingPearl(rotation));
-        if (predicted == null) return null;
-
-        if (limitsEnabled.get() && predicted.distanceTo(target) > destDistance.get()) return null;
-        return rotation;
+        if (limitsEnabled.get() && best.error() > destDistance.get()) return null;
+        return new Rotation(yaw, best.pitch());
     }
 
     private PitchResult findBestPitch(float yaw, Vec3 target, float minPitch, float maxPitch, float step) {
@@ -387,16 +424,19 @@ public class AutoPearl extends Module {
         return null;
     }
 
-    private void scheduleThrow(Vec3 target) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+    private void scheduleThrow(PendingTarget target) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null || !isTargetValid(target)) return;
 
-        Rotation rotation = calculatePearlAngles(target);
+        Rotation rotation = calculatePearlAngles(target.position());
         if (rotation == null) return;
 
         Rotations.rotate(rotation.yaw(), rotation.pitch(), ROTATION_PRIORITY, () -> {
             // The callback runs after this rotation packet has been sent.
             // Keep KillAura enabled; its higher-priority requests are already sent.
-            if (isActive() && mc.player != null && mc.gameMode != null) throwPearl();
+            if (isActive() && mc.player != null && mc.level != null && mc.gameMode != null
+                && isTargetValid(target)) {
+                throwPearl();
+            }
         });
     }
 
