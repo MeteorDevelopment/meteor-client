@@ -306,8 +306,6 @@ public class Scaffold extends Module {
     }
 
     private boolean place(BlockPos bp) {
-        if (BlockUtils.isPendingPlacement(bp)) return false;
-
         FindItemResult item = InvUtils.findInHotbar(itemStack -> validItem(itemStack, bp));
         if (!item.found()) return false;
 
