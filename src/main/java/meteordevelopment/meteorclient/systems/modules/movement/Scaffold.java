@@ -339,14 +339,15 @@ public class Scaffold extends Module {
             double searchRange = placeRange.get();
             Vec3 searchCenter = Vec3.atCenterOf(targetBlock);
 
+            double interactionRange = mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+            searchRange = Math.min(searchRange, interactionRange);
+
             int minX = (int) Math.floor(searchCenter.x - searchRange);
             int maxX = (int) Math.floor(searchCenter.x + searchRange);
             int minY = Math.max(mc.level.getMinY(), (int) Math.floor(searchCenter.y - searchRange));
             int maxY = Math.min(mc.level.getMaxY(), (int) Math.floor(searchCenter.y + searchRange));
             int minZ = (int) Math.floor(searchCenter.z - searchRange);
             int maxZ = (int) Math.floor(searchCenter.z + searchRange);
-
-            double interactionRange = mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
             double interactionRangeSquared = interactionRange * interactionRange;
             Vec3 eyePos = mc.player.getEyePosition();
 
@@ -358,8 +359,11 @@ public class Scaffold extends Module {
                     for (int y = minY; y <= maxY; y++) {
                         bp.set(x, y, z);
                         if (!Level.isInSpawnableBounds(bp)) continue;
+                        if (Vec3.atCenterOf(bp).distanceToSqr(searchCenter) > searchRange * searchRange) continue;
 
-                        Direction placeSide = BlockUtils.getPlaceSide(bp);
+                        Direction placeSide = usePowderSnow
+                            ? getPowderSnowPlaceSide(bp)
+                            : BlockUtils.getPlaceSide(bp);
                         if (placeSide == null) continue;
 
                         if (usePowderSnow) {
@@ -447,7 +451,7 @@ public class Scaffold extends Module {
             && !isPowderSnowPickupCoolingDown(target)
             && mc.level.getBlockState(target).canBeReplaced()
             && Level.isInSpawnableBounds(target);
-        Direction placeSide = targetReplaceable ? BlockUtils.getPlaceSide(target) : null;
+        Direction placeSide = targetReplaceable ? getPowderSnowPlaceSide(target) : null;
         BlockPos placementSupport = placeSide == null ? null : target.relative(placeSide);
 
         // Keep the block used to click the next placement; only recycle other earlier blocks.
@@ -580,6 +584,34 @@ public class Scaffold extends Module {
         }
     }
 
+    private Direction getPowderSnowPlaceSide(BlockPos pos) {
+        Vec3 lookVec = Vec3.atCenterOf(pos).subtract(mc.player.getEyePosition());
+        double bestRelevancy = -Double.MAX_VALUE;
+        Direction bestSide = null;
+
+        for (Direction side : Direction.values()) {
+            BlockPos supportPos = pos.relative(side);
+            var supportState = mc.level.getBlockState(supportPos);
+
+            if (supportState.isAir()
+                || supportState.canBeReplaced()
+                || !supportState.getFluidState().isEmpty()
+                || BlockUtils.isClickable(supportState.getBlock())
+                || supportState.getShape(mc.level, supportPos).isEmpty()) {
+                continue;
+            }
+
+            double relevancy = side.getAxis().choose(lookVec.x(), lookVec.y(), lookVec.z())
+                * side.getAxisDirection().getStep();
+            if (relevancy > bestRelevancy) {
+                bestRelevancy = relevancy;
+                bestSide = side;
+            }
+        }
+
+        return bestSide;
+    }
+
     private Vec3 getPlaceHitPos(BlockPos pos, Direction side) {
         return Vec3.atCenterOf(pos).add(
             side.getStepX() * 0.5,
@@ -621,8 +653,16 @@ public class Scaffold extends Module {
 
         Runnable useBucket = () -> {
             if (!isActive() || !Utils.canUpdate() || mc.level != world
-                || pendingPowderSnowAction != action || !pos.equals(pendingPowderSnowPos)) return;
-            if (action == PowderSnowAction.PLACE && mc.player.isInWater()) {
+                || pendingPowderSnowAction != action || !pos.equals(pendingPowderSnowPos)) {
+                if (pendingPowderSnowAction == action && pos.equals(pendingPowderSnowPos)) {
+                    clearPendingPowderSnowAction();
+                }
+                return;
+            }
+
+            if (!powderSnow.get() || !hasLeatherBoots()
+                || (onlyOnClick.get() && !mc.options.keyUse.isDown())
+                || (action == PowderSnowAction.PLACE && mc.player.isInWater())) {
                 clearPendingPowderSnowAction();
                 return;
             }
@@ -638,20 +678,18 @@ public class Scaffold extends Module {
             InteractionResult result = null;
             boolean correctItemInHand = mc.player.getItemInHand(hand).is(usedItem);
 
-            if (correctItemInHand) {
-                usingPowderSnowBucket = true;
-                try {
-                    // Rotations.rotate invokes this callback while the movement packet is using
-                    // the target yaw/pitch. The local camera is restored by Rotations afterwards.
-                    result = pickup
-                        ? mc.gameMode.useItem(mc.player, hand)
-                        : BlockUtils.interact(hit, hand, renderSwing.get());
-                } finally {
-                    usingPowderSnowBucket = false;
+            try {
+                if (correctItemInHand) {
+                    usingPowderSnowBucket = true;
+                    // Pass the selected hit result for both placement and pickup. useItem()
+                    // would use the client's current crosshair target, which may be stale
+                    // because the silent rotation does not update the local camera.
+                    result = BlockUtils.interact(hit, hand, renderSwing.get());
                 }
+            } finally {
+                usingPowderSnowBucket = false;
+                if (switchedSlot) InvUtils.swap(previousSlot, false);
             }
-
-            if (switchedSlot) InvUtils.swap(previousSlot, false);
 
             if (!correctItemInHand || result == null || !result.consumesAction() || pendingPowderSnowSequence < 0) {
                 clearPendingPowderSnowAction();
@@ -708,8 +746,12 @@ public class Scaffold extends Module {
         return mc.player.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS);
     }
 
-    public boolean preventPowderSnowSneaking() {
-        if (mc.player == null || mc.level == null || !scaffolding() || !powderSnow.get() || !hasLeatherBoots()) return false;
+    public boolean shouldPreventSneaking() {
+        if (mc.player == null || mc.level == null || !scaffolding()) return false;
+
+        // Preserve the original Scaffold behavior outside Powder Snow mode.
+        if (!powderSnow.get()) return true;
+        if (!hasLeatherBoots()) return false;
 
         // Only prevent sneaking while standing on the surface. Once the player enters Powder Snow,
         // allow sneaking again so they can intentionally sink or recover from desynchronization.
