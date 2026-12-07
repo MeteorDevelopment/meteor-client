@@ -366,6 +366,10 @@ public class Surround extends Module {
     }
 
     private boolean place(BlockPos placePos, FindItemResult block) {
+        // Treat an outstanding placement as scheduled so crystal protection does not run
+        // while the server is still processing the block placement.
+        if (BlockUtils.isPendingPlacement(placePos)) return true;
+
         // Attempt to place
         boolean placed = BlockUtils.placeGcd(placePos, block, rotate.get(), 100, swing.get(), true);
 
