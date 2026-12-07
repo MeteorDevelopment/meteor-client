@@ -353,7 +353,7 @@ public class KillAura extends Module {
 
         attacking = true;
         if (rotation.get() == RotationMode.Always)
-            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary, Target.Body));
+            Rotations.rotateGcd(Rotations.getYaw(primary), Rotations.getPitch(primary, Target.Body));
         if (pauseOnCombat.get() && PathManagers.get().isPathing() && !wasPathing) {
             PathManagers.get().pause();
             wasPathing = true;
@@ -460,8 +460,9 @@ public class KillAura extends Module {
     }
 
     private void attack(Entity target) {
-                if (rotation.get() == RotationMode.OnHit)
+        if (rotation.get() == RotationMode.OnHit) {
             Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body), null);
+        }
         
         
 
