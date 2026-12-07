@@ -41,7 +41,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class AutoPearl extends Module {
     private static final int MAX_SIMULATED_TICKS = 240;
     private static final int MAX_QUEUED_PEARLS = 16;
-    private static final int MAX_INCOMING_PER_TICK = 4;
+    private static final int MAX_INCOMING_PER_TICK = 2;
     private static final float PEARL_SPEED = 1.5f;
     private static final float FINE_PITCH_STEP = 0.5f;
 
@@ -239,6 +239,7 @@ public class AutoPearl extends Module {
         }
 
         int entriesToProcess = Math.min(incomingPearls.size(), MAX_INCOMING_PER_TICK);
+        Deque<IncomingPearl> retries = new ArrayDeque<>();
 
         while (entriesToProcess-- > 0) {
             IncomingPearl incoming = incomingPearls.pollFirst();
@@ -248,7 +249,7 @@ public class AutoPearl extends Module {
             if (entity == null) {
                 // Spawn and owner packets can be processed in adjacent client ticks.
                 if (incoming.retries() < 2) {
-                    incomingPearls.addLast(new IncomingPearl(
+                    retries.addLast(new IncomingPearl(
                         incoming.ownerId(),
                         incoming.position(),
                         incoming.velocity(),
@@ -259,8 +260,15 @@ public class AutoPearl extends Module {
             }
 
             if (!(entity instanceof Player owner) || owner == mc.player) continue;
-            if (processIncomingPearl(owner, incoming.position(), incoming.velocity())) return;
+            if (processIncomingPearl(owner, incoming.position(), incoming.velocity())) {
+                incomingPearls.clear();
+                return;
+            }
         }
+
+        // Re-add retries after processing the original batch so one pearl cannot
+        // consume both retries during the same client tick.
+        incomingPearls.addAll(retries);
     }
 
     private boolean processIncomingPearl(Player owner, Vec3 pearlPosition, Vec3 velocity) {
