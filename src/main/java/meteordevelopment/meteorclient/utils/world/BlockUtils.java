@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -113,7 +114,7 @@ public class BlockUtils {
     }
 
     private static boolean place(BlockPos blockPos, InteractionHand hand, int slot, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack, boolean gcd) {
-        if (slot < 0 || slot > 8) return false;
+        if (slot < 0 || slot > 8 || blockPos == null || isPendingPlacement(blockPos)) return false;
 
         Block toPlace = Blocks.OBSIDIAN;
         ItemStack i = hand == InteractionHand.MAIN_HAND ? mc.player.getInventory().getItem(slot) : mc.player.getInventory().getItem(SlotUtils.OFFHAND);
@@ -229,8 +230,11 @@ public class BlockUtils {
     }
 
     /**
-     * Finds a visible point on a block face by testing multiple points within its outline shape.
-     * Returns null when no sampled point can be reached directly.
+     * Finds a visible point on the requested face of a block.
+     *
+     * Tests each AABB that makes up the outline shape rather than sampling the
+     * encompassing bounds, which may contain large empty areas on fences, walls,
+     * stairs and other multipart blocks. The center sample is tried first.
      */
     public static Vec3 getBestHitVec(BlockPos pos, Direction side) {
         if (mc.player == null || mc.level == null || pos == null || side == null) return null;
@@ -238,30 +242,40 @@ public class BlockUtils {
         VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
         if (shape.isEmpty()) return null;
 
-        net.minecraft.world.phys.AABB bounds = shape.bounds();
-        double minX = pos.getX() + bounds.minX;
-        double minY = pos.getY() + bounds.minY;
-        double minZ = pos.getZ() + bounds.minZ;
-        double maxX = pos.getX() + bounds.maxX;
-        double maxY = pos.getY() + bounds.maxY;
-        double maxZ = pos.getZ() + bounds.maxZ;
-        double[] samples = { 0.15, 0.5, 0.85 };
+        double[] samples = { 0.5, 0.2, 0.8 };
         Vec3 eyes = mc.player.getEyePosition();
 
-        for (double a : samples) {
-            for (double b : samples) {
-                Vec3 point = switch (side) {
-                    case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
-                    case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
-                    case NORTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, minZ);
-                    case SOUTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, maxZ);
-                    case WEST -> new Vec3(minX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
-                    case EAST -> new Vec3(maxX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
-                };
+        for (AABB box : shape.toAabbs()) {
+            double minX = pos.getX() + box.minX;
+            double minY = pos.getY() + box.minY;
+            double minZ = pos.getZ() + box.minZ;
+            double maxX = pos.getX() + box.maxX;
+            double maxY = pos.getY() + box.maxY;
+            double maxZ = pos.getZ() + box.maxZ;
 
-                BlockHitResult hit = mc.level.clip(new ClipContext(eyes, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
-                if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos) && hit.getDirection() == side) {
-                    return hit.getLocation();
+            for (double a : samples) {
+                for (double b : samples) {
+                    Vec3 point = switch (side) {
+                        case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
+                        case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
+                        case NORTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, minZ);
+                        case SOUTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, maxZ);
+                        case WEST -> new Vec3(minX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                        case EAST -> new Vec3(maxX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                    };
+
+                    BlockHitResult hit = mc.level.clip(new ClipContext(
+                        eyes,
+                        point,
+                        ClipContext.Block.OUTLINE,
+                        ClipContext.Fluid.NONE,
+                        mc.player
+                    ));
+                    if (hit.getType() == HitResult.Type.BLOCK
+                        && hit.getBlockPos().equals(pos)
+                        && hit.getDirection() == side) {
+                        return hit.getLocation();
+                    }
                 }
             }
         }
