@@ -8,6 +8,7 @@ package meteordevelopment.meteorclient.utils.misc;
 import com.mojang.blaze3d.platform.InputConstants;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -501,7 +502,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         private static Int2IntMap createReverseKeyMap() {
             Int2IntMap reverse = new Int2IntOpenHashMap();
             reverse.defaultReturnValue(InputConstants.UNKNOWN.getValue());
-            Set<Integer> ambiguous = new HashSet<>();
+            IntOpenHashSet ambiguous = new IntOpenHashSet();
 
             for (Int2IntMap.Entry entry : KEY.int2IntEntrySet()) {
                 int current = entry.getIntValue();
