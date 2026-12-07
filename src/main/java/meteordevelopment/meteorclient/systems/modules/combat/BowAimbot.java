@@ -154,11 +154,10 @@ public class BowAimbot extends Module {
 
         // Set player rotation
         if (Float.isNaN(pitch)) {
-                        Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target), null);
+            Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target), null);
         } else {
             Rotations.rotateGcd(Rotations.getYaw(new Vec3(pos.x, pos.y, pos.z)), pitch, null);
         }
-        
     }
 
     @Override
