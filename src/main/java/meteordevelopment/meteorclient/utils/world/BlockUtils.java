@@ -242,7 +242,14 @@ public class BlockUtils {
         VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
         if (shape.isEmpty()) return null;
 
-        double[] samples = { 0.5, 0.2, 0.8 };
+        // Try the face center first, then four offset points if it is occluded.
+        double[][] samples = {
+            { 0.5, 0.5 },
+            { 0.2, 0.5 },
+            { 0.8, 0.5 },
+            { 0.5, 0.2 },
+            { 0.5, 0.8 }
+        };
         Vec3 eyes = mc.player.getEyePosition();
 
         for (AABB box : shape.toAabbs()) {
@@ -253,8 +260,9 @@ public class BlockUtils {
             double maxY = pos.getY() + box.maxY;
             double maxZ = pos.getZ() + box.maxZ;
 
-            for (double a : samples) {
-                for (double b : samples) {
+            for (double[] sample : samples) {
+                    double a = sample[0];
+                    double b = sample[1];
                     Vec3 point = switch (side) {
                         case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
                         case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
@@ -276,7 +284,6 @@ public class BlockUtils {
                         && hit.getDirection() == side) {
                         return hit.getLocation();
                     }
-                }
             }
         }
 
