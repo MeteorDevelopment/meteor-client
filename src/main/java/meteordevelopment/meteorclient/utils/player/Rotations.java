@@ -49,16 +49,18 @@ public class Rotations {
     }
 
     /**
-     * Quantizes the angular change from the previous rotation to the increment associated
-     * with Minecraft mouse sensitivity, then applies that change to the previous rotation.
-     *
-     * @param rotation target angle in degrees
-     * @param previousRotation previous angle in degrees
-     * @param sensitivity mouse sensitivity in the range [0, 1]
-     * @return the previous angle plus the nearest sensitivity increment; invalid target angles
-     *         preserve the previous angle, while invalid baselines or sensitivities return the target
+     * Quantizes a yaw delta against the previous server rotation.
+     * Yaw is cyclic, so its delta must be wrapped to the shortest angular distance.
      */
     public static float applyGcd(float rotation, float previousRotation, float sensitivity) {
+        return quantizeRotation(rotation, previousRotation, sensitivity, true);
+    }
+
+    private static float applyGcdPitch(float rotation, float previousRotation, float sensitivity) {
+        return quantizeRotation(rotation, previousRotation, sensitivity, false);
+    }
+
+    private static float quantizeRotation(float rotation, float previousRotation, float sensitivity, boolean wrapDelta) {
         if (!Float.isFinite(rotation)) return previousRotation;
         if (!Float.isFinite(previousRotation) || !Float.isFinite(sensitivity)) return rotation;
 
@@ -66,29 +68,21 @@ public class Rotations {
         double f = clampedSensitivity * 0.6 + 0.2;
         double gcd = f * f * f * 1.2;
 
-        double delta = Mth.wrapDegrees(rotation - previousRotation);
+        double delta = rotation - previousRotation;
+        if (wrapDelta) delta = Mth.wrapDegrees((float) delta);
         if (!Double.isFinite(delta)) return previousRotation;
-        double quantizedDelta = Math.round(delta / gcd) * gcd;
 
-        return (float) (previousRotation + quantizedDelta);
+        double quantizedDelta = Math.round(delta / gcd) * gcd;
+        float result = (float) (previousRotation + quantizedDelta);
+        return wrapDelta ? Mth.wrapDegrees(result) : result;
     }
 
-    /** Queues a rotation after quantizing its delta against the last server rotation. */
+    /**
+     * Queues a rotation that will be quantized immediately before it is sent.
+     * Deferring quantization is important because higher-priority requests may be sent first.
+     */
     public static void rotateGcd(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
-        if (mc.player == null) return;
-
-        // The server rotation is not known until the first rotation packet is sent.
-        if (!serverRotationInitialized) {
-            serverYaw = mc.player.getYRot();
-            serverPitch = mc.player.getXRot();
-            serverRotationInitialized = true;
-        }
-
-        float sensitivity = mc.options.sensitivity().get().floatValue();
-        float quantizedYaw = applyGcd((float) yaw, serverYaw, sensitivity);
-        float quantizedPitch = Mth.clamp(applyGcd((float) pitch, serverPitch, sensitivity), -90.0f, 90.0f);
-
-        rotate(quantizedYaw, quantizedPitch, priority, clientSide, callback);
+        queueRotation(yaw, pitch, priority, clientSide, callback, true);
     }
 
     public static void rotateGcd(double yaw, double pitch, int priority, Runnable callback) {
@@ -99,9 +93,23 @@ public class Rotations {
         rotateGcd(yaw, pitch, 0, false, callback);
     }
 
+    public static void rotateGcd(double yaw, double pitch, int priority) {
+        rotateGcd(yaw, pitch, priority, false, null);
+    }
+
+    public static void rotateGcd(double yaw, double pitch) {
+        rotateGcd(yaw, pitch, 0, false, null);
+    }
+
     public static void rotate(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
+        queueRotation(yaw, pitch, priority, clientSide, callback, false);
+    }
+
+    private static void queueRotation(double yaw, double pitch, int priority, boolean clientSide, Runnable callback, boolean gcd) {
+        if (mc.player == null) return;
+
         Rotation rotation = rotationPool.get();
-        rotation.set(yaw, pitch, priority, clientSide, callback);
+        rotation.set(yaw, pitch, priority, clientSide, callback, gcd);
 
         int i = 0;
         for (; i < rotations.size(); i++) {
@@ -146,6 +154,7 @@ public class Rotations {
             resetLastRotation();
 
             Rotation rotation = rotations.get(i);
+            quantizeRotationIfNeeded(rotation);
             setupMovementPacketRotation(rotation);
 
             if (rotations.size() > 1) rotationPool.free(rotation);
@@ -191,6 +200,7 @@ public class Rotations {
             for (; i < rotations.size(); i++) {
                 Rotation rotation = rotations.get(i);
 
+                quantizeRotationIfNeeded(rotation);
                 setCamRotation(rotation.yaw, rotation.pitch);
                 if (rotation.clientSide) setClientRotation(rotation);
                 rotation.sendPacket();
@@ -204,7 +214,32 @@ public class Rotations {
             i = 0;
         } else if (sentLastRotation) {
             resetPreRotation();
+        } else if (mc.player != null && mc.getCameraEntity() == mc.player) {
+            // No module rotation was sent this tick, so the vanilla movement packet
+            // used the player's current view. Keep the baseline in sync with it.
+            serverYaw = mc.player.getYRot();
+            serverPitch = mc.player.getXRot();
+            serverRotationInitialized = true;
         }
+    }
+
+    private static void quantizeRotationIfNeeded(Rotation rotation) {
+        if (!rotation.gcd) return;
+
+        if (!serverRotationInitialized) {
+            serverYaw = mc.player.getYRot();
+            serverPitch = mc.player.getXRot();
+            serverRotationInitialized = true;
+        }
+
+        float sensitivity = mc.options.sensitivity().get().floatValue();
+        rotation.yaw = applyGcd((float) rotation.yaw, serverYaw, sensitivity);
+        rotation.pitch = Mth.clamp(
+            applyGcdPitch(Mth.clamp((float) rotation.pitch, -90.0f, 90.0f), serverPitch, sensitivity),
+            -90.0f,
+            90.0f
+        );
+        rotation.gcd = false;
     }
 
     private static void resetPreRotation() {
@@ -299,14 +334,16 @@ public class Rotations {
         public double yaw, pitch;
         public int priority;
         public boolean clientSide;
+        public boolean gcd;
         public Runnable callback;
 
-        public void set(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
+        public void set(double yaw, double pitch, int priority, boolean clientSide, Runnable callback, boolean gcd) {
             this.yaw = yaw;
             this.pitch = pitch;
             this.priority = priority;
             this.clientSide = clientSide;
             this.callback = callback;
+            this.gcd = gcd;
         }
 
         public void sendPacket() {
