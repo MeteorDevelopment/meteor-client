@@ -261,29 +261,29 @@ public class BlockUtils {
             double maxZ = pos.getZ() + box.maxZ;
 
             for (double[] sample : samples) {
-                    double a = sample[0];
-                    double b = sample[1];
-                    Vec3 point = switch (side) {
-                        case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
-                        case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
-                        case NORTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, minZ);
-                        case SOUTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, maxZ);
-                        case WEST -> new Vec3(minX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
-                        case EAST -> new Vec3(maxX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
-                    };
+                double a = sample[0];
+                double b = sample[1];
+                Vec3 point = switch (side) {
+                    case DOWN -> new Vec3(minX + (maxX - minX) * a, minY, minZ + (maxZ - minZ) * b);
+                    case UP -> new Vec3(minX + (maxX - minX) * a, maxY, minZ + (maxZ - minZ) * b);
+                    case NORTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, minZ);
+                    case SOUTH -> new Vec3(minX + (maxX - minX) * a, minY + (maxY - minY) * b, maxZ);
+                    case WEST -> new Vec3(minX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                    case EAST -> new Vec3(maxX, minY + (maxY - minY) * a, minZ + (maxZ - minZ) * b);
+                };
 
-                    BlockHitResult hit = mc.level.clip(new ClipContext(
-                        eyes,
-                        point,
-                        ClipContext.Block.OUTLINE,
-                        ClipContext.Fluid.NONE,
-                        mc.player
-                    ));
-                    if (hit.getType() == HitResult.Type.BLOCK
-                        && hit.getBlockPos().equals(pos)
-                        && hit.getDirection() == side) {
-                        return hit.getLocation();
-                    }
+                BlockHitResult hit = mc.level.clip(new ClipContext(
+                    eyes,
+                    point,
+                    ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE,
+                    mc.player
+                ));
+                if (hit.getType() == HitResult.Type.BLOCK
+                    && hit.getBlockPos().equals(pos)
+                    && hit.getDirection() == side) {
+                    return hit.getLocation();
+                }
             }
         }
 
