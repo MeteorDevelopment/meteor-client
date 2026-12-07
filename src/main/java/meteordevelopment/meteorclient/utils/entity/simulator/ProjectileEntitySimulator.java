@@ -187,7 +187,9 @@ public class ProjectileEntitySimulator {
             velocity.add(vel.x, user.onGround() ? 0.0D : vel.y, vel.z);
         }
 
-        setSimulationData((Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL), data);
+        Projectile projectile = (Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL);
+        projectile.setOwner(user);
+        setSimulationData(projectile, data);
     }
 
     public void setFishingBobber(Entity user, float tickDelta, MotionData data) {
@@ -217,7 +219,9 @@ public class ProjectileEntitySimulator {
         double l = velocity.length();
         velocity.mul(0.6 / l + 0.5, 0.6 / l + 0.5, 0.6 / l + 0.5);
 
-        setSimulationData((Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL), data);
+        Projectile projectile = (Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL);
+        projectile.setOwner(user);
+        setSimulationData(projectile, data);
     }
 
 
@@ -281,7 +285,7 @@ public class ProjectileEntitySimulator {
         tickCount++;
 
         if (!leftOwner && owner != null
-            && !dimensions.makeBoundingBox(pos.x, pos.y, pos.z).inflate(0.1).intersects(owner.getBoundingBox())) {
+            && !owner.getBoundingBox().inflate(0.3).intersects(dimensions.makeBoundingBox(pos.x, pos.y, pos.z))) {
             leftOwner = true;
         }
 
