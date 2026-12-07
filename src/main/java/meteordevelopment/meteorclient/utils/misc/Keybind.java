@@ -230,11 +230,24 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
 
         tag.putString("key", key.getName());
 
-        ListTag modifiersTag = new ListTag();
+        // Keep the modern modifier names separate so the legacy "modifiers" integer
+        // remains readable by 1.21.11 and older clients.
+        ListTag modifierNamesTag = new ListTag();
         for (Modifier modifier : modifiers) {
-            modifiersTag.add(StringTag.valueOf(modifier.name()));
+            modifierNamesTag.add(StringTag.valueOf(modifier.name()));
         }
-        tag.put("modifiers", modifiersTag);
+        tag.put("modifierNames", modifierNamesTag);
+
+        // Write the legacy GLFW fields as well as the current key name.
+        boolean keyboard = isKey();
+        tag.putBoolean("isKey", keyboard);
+        tag.putInt("value", keyboard
+            ? LegacyMappings.toLegacyKey(key.getValue())
+            : LegacyMappings.toLegacyMouse(key.getValue()));
+        tag.putInt("modifiers", toLegacyModifiers());
+
+        // Also retain the intermediate migration field understood by #6804 builds.
+        tag.putInt("modifierMask", toLegacyModifiers());
 
         return tag;
     }
@@ -242,7 +255,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
     @Override
     public Keybind fromTag(CompoundTag tag) {
         if (tag.contains("key")) {
-            // New format: key name + modifier enum names
+            // Current format: key name + modifier enum names.
             try {
                 key = InputConstants.getKey(tag.getStringOr("key", ""));
             } catch (IllegalArgumentException e) {
@@ -250,33 +263,74 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             }
 
             modifiers.clear();
-            ListTag modifiersTag = tag.getListOrEmpty("modifiers");
-            for (int i = 0; i < modifiersTag.size(); i++) {
-                try {
-                    modifiers.add(Modifier.valueOf(modifiersTag.getStringOr(i, "")));
-                } catch (IllegalArgumentException _) {
-                }
+            if (tag.get("modifiers") instanceof ListTag modifiersTag) {
+                // Original 26.3 format.
+                readModifierNames(modifiersTag);
+            } else if (tag.get("modifierNames") instanceof ListTag modifierNamesTag) {
+                // Bidirectional migration format.
+                readModifierNames(modifierNamesTag);
+            } else if (tag.contains("modifierMask")) {
+                modifiers.addAll(fromLegacyModifiers(tag.getIntOr("modifierMask", 0)));
+            } else {
+                // Legacy format: modifier bitmask stored as an integer.
+                modifiers.addAll(fromLegacyModifiers(tag.getIntOr("modifiers", 0)));
             }
         } else {
-            // Legacy format: raw ints (GLFW)
+            // Legacy format: raw GLFW keycodes, mouse buttons and modifier bitmask.
             Optional<Boolean> isKeyOpt = tag.getBoolean("isKey");
             Optional<Integer> valueOpt = tag.getInt("value");
 
-            // check for empty config and check for legacy empty keybind (false & 0)
             if (isKeyOpt.isEmpty() || valueOpt.isEmpty() || (!isKeyOpt.get() && valueOpt.get() == 0)) {
                 reset();
             } else {
-                boolean isKey = isKeyOpt.get();
-                int value = isKey
-                    ? LegacyMappings.KEY.get(valueOpt.get().intValue())
-                    : LegacyMappings.translateMouse(valueOpt.get());
+                boolean keyboard = isKeyOpt.get();
+                int legacyValue = valueOpt.get();
+                int currentValue = keyboard
+                    ? LegacyMappings.fromLegacyKey(legacyValue)
+                    : LegacyMappings.translateMouse(legacyValue);
 
-                int mods = tag.getIntOr("modifiers", 0);
-                set(isKey ? keyboard(value) : mouse(value), isKey ? Modifier.fromRawValue(LegacyMappings.translateModifiers(mods)) : Set.of());
+                InputConstants.Key currentKey = keyboard
+                    ? (currentValue == InputConstants.UNKNOWN.getValue() ? InputConstants.UNKNOWN : keyboard(currentValue))
+                    : mouse(currentValue);
+
+                int legacyModifiers = tag.getIntOr("modifiers", 0);
+                set(currentKey, keyboard ? fromLegacyModifiers(legacyModifiers) : Set.of());
             }
         }
 
         return this;
+    }
+
+    private void readModifierNames(ListTag tag) {
+        for (int i = 0; i < tag.size(); i++) {
+            try {
+                modifiers.add(Modifier.valueOf(tag.getStringOr(i, "")));
+            } catch (IllegalArgumentException _) {
+                // Ignore modifier names introduced by newer versions.
+            }
+        }
+    }
+
+    private static EnumSet<Modifier> fromLegacyModifiers(int modifiers) {
+        EnumSet<Modifier> result = EnumSet.noneOf(Modifier.class);
+        if ((modifiers & 0x01) != 0) result.add(Modifier.SHIFT);
+        if ((modifiers & 0x02) != 0) result.add(Modifier.CONTROL);
+        if ((modifiers & 0x04) != 0) result.add(Modifier.ALT);
+        if ((modifiers & 0x08) != 0) result.add(Modifier.SUPER);
+        if ((modifiers & 0x10) != 0) result.add(Modifier.CAPS_LOCK);
+        if ((modifiers & 0x20) != 0) result.add(Modifier.NUM_LOCK);
+        return result;
+    }
+
+    private int toLegacyModifiers() {
+        int result = 0;
+        if (modifiers.contains(Modifier.SHIFT)) result |= 0x01;
+        if (modifiers.contains(Modifier.CONTROL)) result |= 0x02;
+        if (modifiers.contains(Modifier.ALT)) result |= 0x04;
+        if (modifiers.contains(Modifier.SUPER)) result |= 0x08;
+        if (modifiers.contains(Modifier.CAPS_LOCK)) result |= 0x10;
+        if (modifiers.contains(Modifier.NUM_LOCK)) result |= 0x20;
+        return result;
     }
 
     private static InputConstants.Key keyboard(int key) {
@@ -416,12 +470,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         }
 
         private static int translateMouse(int glfwMouse) {
-            // SDLMouse defines up to 5
-            // InputConstants defines up to 8
-            // Windows & macOS support only 5
-            // some linux distros go up to 48
-            // i don't care
-            // GLFW numbers right before middle (0 left, 1 right, 2 middle), SDL the other way round
+            // GLFW: left=0, right=1, middle=2. SDL: left=1, middle=2, right=3.
             return switch (glfwMouse) {
                 case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
                 case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
@@ -429,15 +478,45 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             };
         }
 
-        private static int translateModifiers(int glfwMods) {
-            int mods = 0;
-            if ((glfwMods & 0x01) != 0) mods |= InputConstants.MOD_SHIFT;
-            if ((glfwMods & 0x02) != 0) mods |= InputConstants.MOD_CONTROL;
-            if ((glfwMods & 0x04) != 0) mods |= InputConstants.MOD_ALT;
-            if ((glfwMods & 0x08) != 0) mods |= InputConstants.MOD_SUPER;
-            if ((glfwMods & 0x10) != 0) mods |= InputConstants.MOD_CAPS_LOCK;
-            if ((glfwMods & 0x20) != 0) mods |= InputConstants.MOD_NUM_LOCK;
-            return mods;
+        private static int toLegacyMouse(int currentMouse) {
+            return switch (currentMouse) {
+                case InputConstants.MOUSE_BUTTON_LEFT -> 0;
+                case InputConstants.MOUSE_BUTTON_RIGHT -> 1;
+                case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+                // GLFW's empty-key sentinel is (isKey=false, value=0).
+                default -> currentMouse >= 4 && currentMouse <= 16 ? currentMouse - 1 : 0;
+            };
         }
+
+        private static int fromLegacyKey(int glfwKey) {
+            return KEY.get(glfwKey);
+        }
+
+        private static int toLegacyKey(int currentKey) {
+            return REVERSE_KEY.get(currentKey);
+        }
+
+        private static final Int2IntMap REVERSE_KEY = createReverseKeyMap();
+
+        private static Int2IntMap createReverseKeyMap() {
+            Int2IntMap reverse = new Int2IntOpenHashMap();
+            reverse.defaultReturnValue(InputConstants.UNKNOWN.getValue());
+            Set<Integer> ambiguous = new HashSet<>();
+
+            for (Int2IntMap.Entry entry : KEY.int2IntEntrySet()) {
+                int current = entry.getIntValue();
+                if (current == InputConstants.UNKNOWN.getValue() || ambiguous.contains(current)) continue;
+
+                if (reverse.containsKey(current)) {
+                    reverse.remove(current);
+                    ambiguous.add(current);
+                } else {
+                    reverse.put(current, entry.getIntKey());
+                }
+            }
+
+            return reverse;
+        }
+
     }
 }
