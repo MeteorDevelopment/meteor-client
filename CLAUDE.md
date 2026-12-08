@@ -20,3 +20,8 @@
 - **Dependency Lock:** Do not change any versions in `build.gradle.kts` (or `build.gradle`) or `gradle.properties`.
 - **3-Strike Stop:** After 3 consecutive build failures on the same error, stop and report the error instead of trying again.
 - **Zero Stubs:** Never ship stub, placeholder, or TODO implementations. Everything merged must be fully working.
+
+## 5. Git & PR Automation
+- **Repository Target:** Always pass `--repo j1mal/meteor-minus` when running any `gh` command. Never target upstream `MeteorDevelopment/meteor-client`.
+- **Open & Auto-Merge:** After `.\gradlew build` passes locally and the feature branch is pushed, run `gh pr create --repo j1mal/meteor-minus --base master --head <branch> --fill`, followed immediately by `gh pr merge <branch> --repo j1mal/meteor-minus --auto --squash --delete-branch`.
+- **Wait & Sync:** Wait for the PR check to complete (`gh pr checks <branch> --repo j1mal/meteor-minus --watch`), then switch back to `master` and run `git pull origin master`.
