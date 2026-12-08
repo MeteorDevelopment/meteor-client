@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "name": "Meteor-",
+  "name": "Meteor Minus",
   "id": "meteor-client",
   "version": "${version}",
-  "description": "Based utility mod.",
+  "description": "Meteor Minus is a soft fork of Meteor Client by MeteorDevelopment. Report issues to the Meteor Minus repository (https://github.com/j1mal/meteor-minus/issues), not upstream.",
   "authors": [
     "MineGame159",
     "squidoodly",
@@ -11,8 +11,8 @@
   ],
   "contact": {
     "homepage": "https://meteorclient.com",
-    "issues": "https://github.com/MeteorDevelopment/meteor-client/issues",
-    "sources": "https://github.com/MeteorDevelopment/meteor-client",
+    "issues": "https://github.com/j1mal/meteor-minus/issues",
+    "sources": "https://github.com/j1mal/meteor-minus",
     "discord": "https://meteorclient.com/discord"
   },
   "license": "GPL-3.0",

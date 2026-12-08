@@ -41,9 +41,16 @@ public class TitleScreenCredits {
         // Sort by width (Meteor always first)
         credits.sort(Comparator.comparingInt(value -> value.addon == MeteorClient.ADDON ? Integer.MIN_VALUE : -mc.font.width(value.text)));
 
+        // [Meteor-] start
+        addForkCredit();
+        // [Meteor-] end
+
         // Check for latest commits
         MeteorExecutor.execute(() -> {
             for (Credit credit : credits) {
+                // [Meteor-] start
+                if (credit.addon == null) continue;
+                // [Meteor-] end
                 if (credit.addon.getRepo() == null || credit.addon.getCommit() == null) continue;
 
                 GithubRepo repo = credit.addon.getRepo();
@@ -84,7 +91,10 @@ public class TitleScreenCredits {
     private static void add(MeteorAddon addon) {
         Credit credit = new Credit(addon);
 
-        credit.text.append(Component.literal(addon.name).withStyle(style -> style.withColor(addon.color.getPacked())));
+        // [Meteor-] start
+        String name = addon == MeteorClient.ADDON ? "Meteor" : addon.name;
+        credit.text.append(Component.literal(name).withStyle(style -> style.withColor(addon.color.getPacked())));
+        // [Meteor-] end
         credit.text.append(Component.literal(" by ").withStyle(ChatFormatting.GRAY));
 
         for (int i = 0; i < addon.authors.length; i++) {
@@ -97,6 +107,21 @@ public class TitleScreenCredits {
 
         credits.add(credit);
     }
+
+    // [Meteor-] start
+    private static void addForkCredit() {
+        Credit credit = new Credit(null);
+
+        credit.text.append(Component.literal("Meteor-").withStyle(style -> style.withColor(MeteorClient.ADDON.color.getPacked())));
+        credit.text.append(Component.literal(" forked by ").withStyle(ChatFormatting.GRAY));
+        credit.text.append(Component.literal("j1mal").withStyle(ChatFormatting.WHITE));
+        credit.text.append(Component.literal(" & ").withStyle(ChatFormatting.GRAY));
+        credit.text.append(Component.literal("Claude").withStyle(style -> style.withColor(0xD97757)));
+
+        // Directly below the Meteor credit, which is always sorted first
+        credits.add(1, credit);
+    }
+    // [Meteor-] end
 
     public static void render(GuiGraphicsExtractor graphics) {
         if (credits.isEmpty()) init();
@@ -124,7 +149,9 @@ public class TitleScreenCredits {
             int x = mc.gui.screen().width - 3 - width;
 
             if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + mc.font.lineHeight + 2) {
-                if (credit.addon.getRepo() != null && credit.addon.getCommit() != null) {
+                // [Meteor-] start
+                if (credit.addon != null && credit.addon.getRepo() != null && credit.addon.getCommit() != null) {
+                // [Meteor-] end
                     mc.gui.setScreen(new CommitsScreen(GuiThemes.get(), credit.addon));
                     return true;
                 }
