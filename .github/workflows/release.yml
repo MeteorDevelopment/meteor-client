@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "release-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'j1mal/meteor-minus'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      - name: Set up Node JS
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Get current build number
+        id: build-number
+        run: |
+          cd .github/builds
+          npm install
+          npm run --silent get_number >> $GITHUB_OUTPUT
+
+      - name: Build
+        run: ./gradlew build -Pcommit=${{ github.sha }} -Pbuild_number=${{ steps.build-number.outputs.number }}
+
+      # CI builds also emit sources and javadoc JARs, which are not release assets.
+      - name: Collect Release JAR
+        run: |
+          mkdir release
+          find build/libs -maxdepth 1 -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-dev.jar' ! -name '*-javadoc.jar' \
+            -exec cp {} release/ \;
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.jar
+          fail_on_unmatched_files: true
+          generate_release_notes: true
