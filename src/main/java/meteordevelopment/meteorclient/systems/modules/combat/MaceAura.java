@@ -21,18 +21,21 @@ import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.player.SwingMode;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.level.GameType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class MaceAura extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -95,6 +98,13 @@ public class MaceAura extends Module {
         .build()
     );
 
+    private final Setting<ShieldMode> shieldMode = sgGeneral.add(new EnumSetting.Builder<ShieldMode>()
+        .name("shield-mode")
+        .description("What to do when the target is blocking with a shield: Break disables it with an axe first, then slams with the mace.")
+        .defaultValue(ShieldMode.None)
+        .build()
+    );
+
     private final Setting<Boolean> onlyOnClick = sgGeneral.add(new BoolSetting.Builder()
         .name("only-on-click")
         .description("Only attacks when holding left click.")
@@ -127,6 +137,9 @@ public class MaceAura extends Module {
         .visible(onlyWhileFalling::get)
         .build()
     );
+
+    private static final Predicate<ItemStack> MACE = itemStack -> itemStack.getItem() instanceof MaceItem;
+    private static final Predicate<ItemStack> AXE = itemStack -> itemStack.is(ItemTags.AXES);
 
     private final List<Entity> targets = new ArrayList<>();
     private int previousSlot = -1;
@@ -175,26 +188,30 @@ public class MaceAura extends Module {
             return;
         }
 
-        if (autoSwitch.get()) {
-            FindItemResult mace = InvUtils.find(itemStack -> itemStack.getItem() instanceof MaceItem, 0, 8);
+        boolean shieldBreak = shieldMode.get() == ShieldMode.Break && isShieldBlocking();
 
-            if (mace.found()) {
+        if (autoSwitch.get()) {
+            FindItemResult weapon = InvUtils.find(shieldBreak ? AXE : MACE, 0, 8);
+            if (shieldBreak && !weapon.found()) weapon = InvUtils.find(MACE, 0, 8);
+
+            if (weapon.found()) {
                 if (!swapped) {
                     previousSlot = mc.player.getInventory().getSelectedSlot();
                     swapped = true;
                 }
 
-                InvUtils.swap(mace.slot(), false);
+                InvUtils.swap(weapon.slot(), false);
             }
         }
 
-        if (!(mc.player.getMainHandItem().getItem() instanceof MaceItem)) {
+        boolean holdingMace = mc.player.getMainHandItem().getItem() instanceof MaceItem;
+        if (!holdingMace && !(shieldBreak && mc.player.getMainHandItem().is(ItemTags.AXES))) {
             stopAttacking();
             return;
         }
 
         // Simulated fall height comes from Criticals' smash-attack spoof; this only gates real falls.
-        if (onlyWhileFalling.get() && (mc.player.onGround() || mc.player.fallDistance < minFallDistance.get())) return;
+        if (!shieldBreak && onlyWhileFalling.get() && (mc.player.onGround() || mc.player.fallDistance < minFallDistance.get())) return;
 
         Entity primary = targets.getFirst();
         if (rotation.get() == RotationMode.Always)
@@ -217,6 +234,14 @@ public class MaceAura extends Module {
         }
 
         return true;
+    }
+
+    private boolean isShieldBlocking() {
+        for (Entity target : targets) {
+            if (target instanceof Player player && player.isBlocking()) return true;
+        }
+
+        return false;
     }
 
     private boolean delayCheck() {
@@ -247,5 +272,10 @@ public class MaceAura extends Module {
         Always,
         OnHit,
         None
+    }
+
+    public enum ShieldMode {
+        None,
+        Break
     }
 }
