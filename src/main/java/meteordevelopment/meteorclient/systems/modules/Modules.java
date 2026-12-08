@@ -26,6 +26,9 @@ import meteordevelopment.meteorclient.systems.System;
 import meteordevelopment.meteorclient.systems.Systems;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.systems.modules.combat.*;
+// [Meteor-] start
+import meteordevelopment.meteorclient.systems.modules.extra.MaceAura;
+// [Meteor-] end
 import meteordevelopment.meteorclient.systems.modules.misc.*;
 import meteordevelopment.meteorclient.systems.modules.misc.swarm.Swarm;
 import meteordevelopment.meteorclient.systems.modules.movement.*;
@@ -429,6 +432,9 @@ public class Modules extends System<Modules> {
         add(new Hitboxes());
         add(new HoleFiller());
         add(new KillAura());
+        // [Meteor-] start
+        add(new MaceAura());
+        // [Meteor-] end
         add(new Offhand());
         add(new Quiver());
         add(new SelfAnvil());
