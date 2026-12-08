@@ -30,6 +30,9 @@ import meteordevelopment.meteorclient.systems.accounts.Account;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
+// [Meteor-] start
+import net.minecraft.nbt.CompoundTag;
+// [Meteor-] end
 import org.apache.commons.lang3.SystemUtils;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -90,8 +93,13 @@ public class MeteorGuiTheme extends GuiTheme {
 
     // Colors
 
-    public final Setting<SettingColor> accentColor = color("accent", "Main color of the GUI.", new SettingColor(145, 61, 226));
-    public final Setting<SettingColor> checkboxColor = color("checkbox", "Color of checkbox.", new SettingColor(145, 61, 226));
+    // [Meteor-] start
+    private static final SettingColor STOCK_PURPLE = new SettingColor(145, 61, 226);
+    private static final SettingColor BABY_BLUE = new SettingColor(137, 207, 240);
+
+    public final Setting<SettingColor> accentColor = color("accent", "Main color of the GUI.", BABY_BLUE);
+    public final Setting<SettingColor> checkboxColor = color("checkbox", "Color of checkbox.", BABY_BLUE);
+    // [Meteor-] end
     public final Setting<SettingColor> plusColor = color("plus", "Color of plus button.", new SettingColor(50, 255, 50));
     public final Setting<SettingColor> minusColor = color("minus", "Color of minus button.", new SettingColor(255, 50, 50));
     public final Setting<SettingColor> favoriteColor = color("favorite", "Color of checked favorite button.", new SettingColor(250, 215, 0));
@@ -186,6 +194,19 @@ public class MeteorGuiTheme extends GuiTheme {
     private Setting<SettingColor> color(String name, String description, SettingColor color) {
         return color(sgColors, name, description, color);
     }
+
+    // [Meteor-] start
+    @Override
+    public MeteorGuiTheme fromTag(CompoundTag tag) {
+        super.fromTag(tag);
+
+        // Configs saved before the baby blue default still hold stock purple
+        if (accentColor.get().equals(STOCK_PURPLE)) accentColor.reset();
+        if (checkboxColor.get().equals(STOCK_PURPLE)) checkboxColor.reset();
+
+        return this;
+    }
+    // [Meteor-] end
 
     // Widgets
 

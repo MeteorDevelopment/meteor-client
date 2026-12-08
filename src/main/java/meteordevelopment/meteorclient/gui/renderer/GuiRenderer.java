@@ -5,6 +5,9 @@
 
 package meteordevelopment.meteorclient.gui.renderer;
 
+// [Meteor-] start
+import com.mojang.blaze3d.systems.RenderSystem;
+// [Meteor-] end
 import it.unimi.dsi.fastutil.Stack;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -44,6 +47,10 @@ public class GuiRenderer {
     public static GuiTexture COPY, PASTE;
 
     public GuiTheme theme;
+    // [Meteor-] start
+    /** Scale around the window center, must not change between begin() and end(). */
+    public double zoom = 1;
+    // [Meteor-] end
 
     private final Renderer2D r = new Renderer2D(false);
     private final Renderer2D rTex = new Renderer2D(true);
@@ -89,6 +96,16 @@ public class GuiRenderer {
         matrices.pushMatrix();
         matrices.scale(1.0f / mc.getWindow().getGuiScale());
 
+        // [Meteor-] start
+        // Vanilla text and items follow the pose, Meteor meshes follow the model view stack
+        float scale = (float) zoom;
+        float centerX = getWindowWidth() / 2f;
+        float centerY = getWindowHeight() / 2f;
+        matrices.translate(centerX, centerY).scale(scale).translate(-centerX, -centerY);
+        RenderSystem.getModelViewStack().pushMatrix()
+            .translate(centerX, centerY, 0).scale(scale, scale, 1).translate(-centerX, -centerY, 0);
+        // [Meteor-] end
+
         scissorStart(0, 0, getWindowWidth(), getWindowHeight());
     }
 
@@ -98,6 +115,9 @@ public class GuiRenderer {
         for (Runnable task : postTasks) task.run();
         postTasks.clear();
 
+        // [Meteor-] start
+        RenderSystem.getModelViewStack().popMatrix();
+        // [Meteor-] end
         graphics.pose().popMatrix();
         graphics.nextStratum();
     }
@@ -152,7 +172,11 @@ public class GuiRenderer {
             endRender(parent);
         }
 
-        scissorStack.push(scissorPool.get().set(x, y, width, height));
+        // [Meteor-] start
+        Scissor scissor = scissorPool.get().set(x, y, width, height);
+        scissor.zoom = zoom;
+        scissorStack.push(scissor);
+        // [Meteor-] end
         graphics.enableScissor((int) x, (int) y, (int) (x + width), (int) (y + height));
 
         beginRender();

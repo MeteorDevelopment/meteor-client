@@ -12,10 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static meteordevelopment.meteorclient.utils.Utils.getWindowHeight;
+// [Meteor-] start
+import static meteordevelopment.meteorclient.utils.Utils.getWindowWidth;
+// [Meteor-] end
 
 public class Scissor {
     public int x, y;
     public int width, height;
+    // [Meteor-] start
+    public double zoom = 1;
+    // [Meteor-] end
 
     public final List<Runnable> postTasks = new ArrayList<>();
 
@@ -34,7 +40,17 @@ public class Scissor {
     }
 
     public void push() {
-        ((IGpuDevice) RenderSystem.getDevice()).meteor$pushScissor(x, getWindowHeight() - y - height, width, height);
+        // [Meteor-] start
+        // The device scissor ignores matrices, so apply the zoom around the window center here
+        double centerX = getWindowWidth() / 2.0;
+        double centerY = getWindowHeight() / 2.0;
+        int zoomedX = (int) Math.round(centerX + (x - centerX) * zoom);
+        int zoomedY = (int) Math.round(centerY + (y - centerY) * zoom);
+        int zoomedWidth = (int) Math.round(width * zoom);
+        int zoomedHeight = (int) Math.round(height * zoom);
+
+        ((IGpuDevice) RenderSystem.getDevice()).meteor$pushScissor(zoomedX, getWindowHeight() - zoomedY - zoomedHeight, zoomedWidth, zoomedHeight);
+        // [Meteor-] end
     }
 
     public void pop() {

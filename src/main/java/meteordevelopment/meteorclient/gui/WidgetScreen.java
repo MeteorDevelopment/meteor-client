@@ -15,6 +15,10 @@ import meteordevelopment.meteorclient.gui.widgets.WRoot;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
+// [Meteor-] start
+import meteordevelopment.meteorclient.systems.extra.MinusAestheticsConfig;
+import meteordevelopment.meteorclient.systems.extra.MinusAestheticsConfig.OpenAnimation;
+// [Meteor-] end
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,7 +27,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.apache.commons.lang3.SystemUtils;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.sdl.SDLMouse;
@@ -276,8 +279,10 @@ public abstract class WidgetScreen extends Screen {
         mouseX *= s;
         mouseY *= s;
 
-        animProgress += (delta / 20 * 14) * (closing ? -1 : 1);
-        animProgress = Mth.clamp(animProgress, 0, 1);
+        // [Meteor-] start
+        OpenAnimation animation = this instanceof TabScreen ? MinusAestheticsConfig.get().openAnimation.get() : OpenAnimation.Fade;
+        animProgress = animation.advance(animProgress, delta / 20, closing);
+        // [Meteor-] end
 
         if (closing && (animProgress == 0 || parent != null)) {
             closeInternal();
@@ -293,11 +298,15 @@ public abstract class WidgetScreen extends Screen {
         RENDERER.theme = theme;
         theme.beforeRender();
 
+        // [Meteor-] start
+        RENDERER.zoom = animation.zoom(animProgress);
         RENDERER.begin(graphics);
-        RENDERER.setAlpha(animProgress);
+        RENDERER.setAlpha(animation.alpha(animProgress));
         root.render(RENDERER, mouseX, mouseY, delta / 20);
         RENDERER.setAlpha(1);
         RENDERER.end();
+        RENDERER.zoom = 1;
+        // [Meteor-] end
 
         boolean tooltip = RENDERER.renderTooltip(graphics, mouseX, mouseY, delta / 20);
 

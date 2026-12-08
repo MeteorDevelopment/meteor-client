@@ -114,7 +114,7 @@ public class TitleScreenCredits {
 
         credit.text.append(Component.literal("Meteor-").withStyle(style -> style.withColor(MeteorClient.ADDON.color.getPacked())));
         credit.text.append(Component.literal(" forked by ").withStyle(ChatFormatting.GRAY));
-        credit.text.append(Component.literal("j1mal").withStyle(ChatFormatting.WHITE));
+        credit.text.append(Component.literal("j1mal").withStyle(style -> style.withColor(0x89CFF0)));
         credit.text.append(Component.literal(" & ").withStyle(ChatFormatting.GRAY));
         credit.text.append(Component.literal("Claude").withStyle(style -> style.withColor(0xD97757)));
 

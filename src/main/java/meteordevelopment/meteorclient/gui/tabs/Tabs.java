@@ -7,6 +7,9 @@ package meteordevelopment.meteorclient.gui.tabs;
 
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
 import meteordevelopment.meteorclient.gui.tabs.builtin.*;
+// [Meteor-] start
+import meteordevelopment.meteorclient.gui.tabs.extra.MinusAestheticsTab;
+// [Meteor-] end
 import meteordevelopment.meteorclient.pathing.PathManagers;
 import meteordevelopment.meteorclient.utils.PreInit;
 
@@ -25,6 +28,9 @@ public class Tabs {
         add(new ModulesTab());
         add(new ConfigTab());
         add(new GuiTab());
+        // [Meteor-] start
+        add(new MinusAestheticsTab());
+        // [Meteor-] end
         add(new HudTab());
         add(new FriendsTab());
         add(new MacrosTab());
