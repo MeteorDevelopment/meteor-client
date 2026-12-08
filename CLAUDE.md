@@ -14,3 +14,9 @@
 ## 3. Verification Gate (Mandatory)
 - Before finishing any task or PR, run `./gradlew build` and verify exit code `0` with zero Mixin target warnings or mapping resolution errors.
 - Follow Google Java Style and Meteor's existing `SettingGroup` / `@EventHandler` conventions. Do not leave commented-out code blocks.
+
+## 4. Workflow Discipline
+- **Branch Isolation:** Always work on a dedicated `feat/<name>` or `fix/<name>` branch. Never commit directly to `master`.
+- **Dependency Lock:** Do not change any versions in `build.gradle.kts` (or `build.gradle`) or `gradle.properties`.
+- **3-Strike Stop:** After 3 consecutive build failures on the same error, stop and report the error instead of trying again.
+- **Zero Stubs:** Never ship stub, placeholder, or TODO implementations. Everything merged must be fully working.
