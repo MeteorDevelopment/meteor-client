@@ -92,7 +92,7 @@ public class TitleScreenCredits {
         Credit credit = new Credit(addon);
 
         // [Meteor-] start
-        String name = addon == MeteorClient.ADDON ? "Meteor -" : addon.name;
+        String name = addon == MeteorClient.ADDON ? "Meteor" : addon.name;
         credit.text.append(Component.literal(name).withStyle(style -> style.withColor(addon.color.getPacked())));
         // [Meteor-] end
         credit.text.append(Component.literal(" by ").withStyle(ChatFormatting.GRAY));
