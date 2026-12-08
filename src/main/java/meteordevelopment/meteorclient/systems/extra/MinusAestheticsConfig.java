@@ -5,6 +5,8 @@
 
 package meteordevelopment.meteorclient.systems.extra;
 
+import meteordevelopment.meteorclient.gui.screens.extra.AestheticTitleScreen;
+import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -22,6 +24,16 @@ public class MinusAestheticsConfig extends System<MinusAestheticsConfig> {
         .name("open-animation")
         .description("Animation played when the ClickGUI opens, reversed when it closes.")
         .defaultValue(OpenAnimation.FadeAndScale)
+        .build()
+    );
+
+    private final SettingGroup sgTitleScreen = settings.createGroup("Title Screen");
+
+    public final Setting<Boolean> customTitleScreen = sgTitleScreen.add(new BoolSetting.Builder()
+        .name("custom-title-screen")
+        .description("Replace the vanilla title screen with the Meteor- one.")
+        .defaultValue(true)
+        .onChanged(value -> AestheticTitleScreen.refresh())
         .build()
     );
 

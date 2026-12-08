@@ -29,6 +29,9 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.ResourceLoadStateTracker;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+// [Meteor-] start
+import meteordevelopment.meteorclient.gui.screens.extra.AestheticTitleScreen;
+// [Meteor-] end
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.renderer.Projection;
@@ -464,6 +467,9 @@ public class Utils {
     public static boolean canOpenGui() {
         if (canUpdate()) return mc.gui.screen() == null;
         return mc.gui.screen() instanceof TitleScreen
+            // [Meteor-] start
+            || mc.gui.screen() instanceof AestheticTitleScreen
+            // [Meteor-] end
             || mc.gui.screen() instanceof JoinMultiplayerScreen
             || mc.gui.screen() instanceof SelectWorldScreen;
     }

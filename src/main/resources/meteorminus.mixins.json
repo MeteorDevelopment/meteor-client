@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.j1mal.meteorminus.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "GuiTitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

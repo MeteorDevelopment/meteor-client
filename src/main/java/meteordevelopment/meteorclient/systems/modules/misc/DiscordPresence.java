@@ -8,6 +8,9 @@ package meteordevelopment.meteorclient.systems.modules.misc;
 //Created by squidoodly
 
 import com.mojang.blaze3d.Blaze3D;
+// [Meteor-] start
+import meteordevelopment.meteorclient.gui.screens.extra.AestheticTitleScreen;
+// [Meteor-] end
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import meteordevelopment.discordipc.DiscordIPC;
 import meteordevelopment.discordipc.RichPresence;
@@ -241,7 +244,9 @@ public class DiscordPresence extends Module {
             if (!lastWasInMainMenu) {
                 rpc.setDetails(MeteorClient.NAME + " " + (MeteorClient.BUILD_NUMBER.isEmpty() ? MeteorClient.VERSION : MeteorClient.VERSION + " " + MeteorClient.BUILD_NUMBER));
 
-                if (mc.gui.screen() instanceof TitleScreen) rpc.setState("Looking at title screen");
+                // [Meteor-] start
+                if (mc.gui.screen() instanceof TitleScreen || mc.gui.screen() instanceof AestheticTitleScreen) rpc.setState("Looking at title screen");
+                // [Meteor-] end
                 else if (mc.gui.screen() instanceof SelectWorldScreen) rpc.setState("Selecting world");
                 else if (mc.gui.screen() instanceof CreateWorldScreen || mc.gui.screen() instanceof AbstractGameRulesScreen)
                     rpc.setState("Creating world");
