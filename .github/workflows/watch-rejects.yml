@@ -1,0 +1,28 @@
+﻿name: Watch Rejected Meteor PRs
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Newly Closed Unmerged PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          SINCE=$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          PRS=$(gh pr list --repo MeteorDevelopment/meteor-client --state closed --limit 30 --json number,title,url,mergedAt,closedAt \
+            | jq -c --arg since "$SINCE" '.[] | select(.mergedAt == null and .closedAt >= $since)')
+          
+          echo "$PRS" | while read -r pr; do
+            [ -z "$pr" ] && continue
+            NUM=$(echo "$pr" | jq -r '.number')
+            TITLE=$(echo "$pr" | jq -r '.title')
+            URL=$(echo "$pr" | jq -r '.url')
+            
+            curl -H "Content-Type: application/json" -X POST "$DISCORD_WEBHOOK" \
+              -d "{\"content\": \"🚨 **Rejected Meteor PR #$NUM:** $TITLE\n🔗 $URL\n📄 Patch: $URL.patch\"}"
+          done
