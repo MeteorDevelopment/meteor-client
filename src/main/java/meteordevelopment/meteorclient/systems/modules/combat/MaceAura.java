@@ -58,15 +58,6 @@ public class MaceAura extends Module {
         .build()
     );
 
-    private final Setting<Integer> maxTargets = sgGeneral.add(new IntSetting.Builder()
-        .name("max-targets")
-        .description("How many entities to target at once.")
-        .defaultValue(1)
-        .min(1)
-        .sliderRange(1, 5)
-        .build()
-    );
-
     private final Setting<Double> range = sgGeneral.add(new DoubleSetting.Builder()
         .name("range")
         .description("The maximum range the entity can be to attack it.")
@@ -130,13 +121,16 @@ public class MaceAura extends Module {
 
     private final Setting<Double> minFallDistance = sgSmash.add(new DoubleSetting.Builder()
         .name("min-fall-distance")
-        .description("Minimum fall distance required to attack.")
+        .description("Minimum fall distance required to attack. Can't go below the 1.5 blocks the mace needs for a smash.")
         .defaultValue(1.5)
-        .min(0)
-        .sliderRange(0, 10)
+        .min(SMASH_MIN_FALL)
+        .sliderRange(SMASH_MIN_FALL, 10)
         .visible(onlyWhileFalling::get)
         .build()
     );
+
+    private static final double SMASH_MIN_FALL = 1.5; // vanilla: fallDistance > 1.5 && !isFallFlying()
+    private static final int SHIELD_GRACE_TICKS = 5;  // time to let the server/client sync the shield state after an axe hit
 
     private static final Predicate<ItemStack> MACE = itemStack -> itemStack.getItem() instanceof MaceItem;
     private static final Predicate<ItemStack> AXE = itemStack -> itemStack.is(ItemTags.AXES);
@@ -144,9 +138,10 @@ public class MaceAura extends Module {
     private final List<Entity> targets = new ArrayList<>();
     private int previousSlot = -1;
     private boolean swapped;
+    private int shieldBreakTimer; // grace ticks after an axe hit before we re-check the shield
 
     public MaceAura() {
-        super(Categories.Combat, "mace-aura", "Attacks nearby entities with a mace. Enable Criticals' smash attack for simulated fall damage.");
+        super(Categories.Combat, "mace-aura", "Attacks the nearest entity with a mace. Enable Criticals' smash attack for simulated fall damage.");
     }
 
     @Override
@@ -154,6 +149,7 @@ public class MaceAura extends Module {
         targets.clear();
         previousSlot = -1;
         swapped = false;
+        shieldBreakTimer = 0;
     }
 
     @Override
@@ -161,10 +157,16 @@ public class MaceAura extends Module {
         targets.clear();
         stopAttacking();
         swapped = false;
+        previousSlot = -1;
+        shieldBreakTimer = 0;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+
+        if (shieldBreakTimer > 0) shieldBreakTimer--;
+
         if (!mc.player.isAlive() || PlayerUtils.getGameMode() == GameType.SPECTATOR) {
             stopAttacking();
             return;
@@ -180,19 +182,38 @@ public class MaceAura extends Module {
             return;
         }
 
+        // Whether a hit right now would actually be a smash attack. This only depends on vanilla's
+        // condition, never on the (possibly hidden) min-fall-distance setting.
+        boolean smashPossible = canSmash();
+
+        // Fall gate FIRST: no swapping, no axe hits, nothing unless we're falling
+        if (onlyWhileFalling.get() && !(smashPossible && mc.player.fallDistance >= minFallDistance.get())) {
+            stopAttacking();
+            return;
+        }
+
+        // One target per tick: back-to-back hits would reset the cooldown and the fall distance,
+        // so every hit after the first would land at a fraction of the damage.
         targets.clear();
-        TargetUtils.getList(targets, this::entityCheck, priority.get(), maxTargets.get());
+        TargetUtils.getList(targets, this::entityCheck, priority.get(), 1);
 
         if (targets.isEmpty()) {
             stopAttacking();
             return;
         }
 
-        boolean shieldBreak = shieldMode.get() == ShieldMode.Break && isShieldBlocking();
+        Entity target = targets.getFirst();
+
+        boolean shieldBreak = shieldMode.get() == ShieldMode.Break
+            && shieldBreakTimer <= 0
+            && isShieldCovering(target);
 
         if (autoSwitch.get()) {
             FindItemResult weapon = InvUtils.find(shieldBreak ? AXE : MACE, 0, 8);
-            if (shieldBreak && !weapon.found()) weapon = InvUtils.find(MACE, 0, 8);
+            if (shieldBreak && !weapon.found()) {
+                weapon = InvUtils.find(MACE, 0, 8);
+                shieldBreak = false; // no axe available, just use the mace
+            }
 
             if (weapon.found()) {
                 if (!swapped) {
@@ -205,20 +226,31 @@ public class MaceAura extends Module {
         }
 
         boolean holdingMace = mc.player.getMainHandItem().getItem() instanceof MaceItem;
-        if (!holdingMace && !(shieldBreak && mc.player.getMainHandItem().is(ItemTags.AXES))) {
+        boolean holdingAxe = mc.player.getMainHandItem().is(ItemTags.AXES);
+        boolean axeHit = shieldBreak && holdingAxe;
+
+        if (!holdingMace && !axeHit) {
             stopAttacking();
             return;
         }
 
-        // Simulated fall height comes from Criticals' smash-attack spoof; this only gates real falls.
-        if (!shieldBreak && onlyWhileFalling.get() && (mc.player.onGround() || mc.player.fallDistance < minFallDistance.get())) return;
+        // Axe needs its normal cooldown. The mace's smash bonus isn't scaled by the cooldown,
+        // so only skip the wait when a smash is genuinely possible.
+        boolean ready = axeHit ? delayCheck() : (smashPossible || delayCheck());
 
-        Entity primary = targets.getFirst();
-        if (rotation.get() == RotationMode.Always)
-            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary, Target.Body));
+        if (!ready) {
+            // Keep aiming while we wait for the cooldown
+            if (rotation.get() == RotationMode.Always) {
+                Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+            }
+            return;
+        }
 
-        if (!delayCheck()) return;
-        for (Entity target : targets) attack(target);
+        hit(target, axeHit);
+    }
+
+    private boolean canSmash() {
+        return !mc.player.onGround() && !mc.player.isFallFlying() && mc.player.fallDistance > SMASH_MIN_FALL;
     }
 
     private boolean entityCheck(Entity entity) {
@@ -236,31 +268,59 @@ public class MaceAura extends Module {
         return true;
     }
 
-    private boolean isShieldBlocking() {
-        for (Entity target : targets) {
-            if (target instanceof Player player && player.isBlocking()) return true;
-        }
+    /**
+     * True only if the target is blocking AND the shield actually covers us.
+     * Vanilla only blocks hits coming from the front: the defender's horizontal view vector
+     * has to point toward the attacker (dot product of defender-minus-attacker and view < 0).
+     */
+    private boolean isShieldCovering(Entity entity) {
+        if (!(entity instanceof Player player) || !player.isBlocking()) return false;
 
-        return false;
+        double yawRad = Math.toRadians(player.getYHeadRot());
+        double lookX = -Math.sin(yawRad);
+        double lookZ = Math.cos(yawRad);
+
+        double dx = player.getX() - mc.player.getX();
+        double dz = player.getZ() - mc.player.getZ();
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 1.0E-4) return true; // standing on top of each other, assume covered
+
+        return (dx / length) * lookX + (dz / length) * lookZ < 0;
     }
 
     private boolean delayCheck() {
         return mc.player.getAttackStrengthScale(0.5f) >= 1;
     }
 
-    private void attack(Entity target) {
-        if (rotation.get() == RotationMode.OnHit)
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+    private void hit(Entity target, boolean axeHit) {
+        // The attack runs inside the rotation callback so the server always gets the rotation first.
+        Runnable action = () -> {
+            if (mc.player == null || mc.gameMode == null || !target.isAlive()) return;
 
-        mc.gameMode.attack(mc.player, target);
-        SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
+            mc.gameMode.attack(mc.player, target);
+            SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
+
+            // Only a short grace period: after it, if the shield is still up and covering us, we retry the axe.
+            if (axeHit) shieldBreakTimer = SHIELD_GRACE_TICKS;
+        };
+
+        if (rotation.get() == RotationMode.None) {
+            action.run();
+        } else {
+            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body), action);
+        }
     }
 
     private void stopAttacking() {
-        if (!swapBack.get() || !swapped) return;
+        if (!swapped) return;
 
-        InvUtils.swap(previousSlot, false);
+        if (mc.player != null && swapBack.get() && previousSlot != -1) {
+            InvUtils.swap(previousSlot, false);
+        }
+
+        // Always clear, even with swap-back off, so a stale slot can't be restored later
         swapped = false;
+        previousSlot = -1;
     }
 
     @Override
