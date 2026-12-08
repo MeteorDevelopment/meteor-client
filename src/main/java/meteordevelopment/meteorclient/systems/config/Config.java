@@ -74,7 +74,9 @@ public class Config extends System<Config> {
     public final Setting<Boolean> customWindowTitle = sgVisual.add(new BoolSetting.Builder()
         .name("custom-window-title")
         .description("Show custom text in the window title.")
-        .defaultValue(false)
+        // [Meteor-] start
+        .defaultValue(true)
+        // [Meteor-] end
         .onModuleActivated(_ -> mc.updateTitle())
         .onChanged(_ -> mc.updateTitle())
         .build()
