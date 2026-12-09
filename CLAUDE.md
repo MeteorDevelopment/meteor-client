@@ -24,6 +24,7 @@
 ## 5. Git & PR Automation
 - **Repository Target:** Always pass `--repo j1mal/meteor-minus` when running any `gh` command. Never target upstream `MeteorDevelopment/meteor-client`.
 - **Open & Auto-Merge:** After `.\gradlew build` passes locally and the feature branch is pushed, run `gh pr create --repo j1mal/meteor-minus --base master --head <branch> --fill`, followed immediately by `gh pr merge <branch> --repo j1mal/meteor-minus --auto --squash --delete-branch`.
+- **Upstream Sync PRs:** Upstream sync PRs (`chore/sync-upstream`, `sync/upstream-*`, or any PR merging `upstream/master`) must always merge with `--merge`, never `--squash`: `gh pr merge <branch> --repo j1mal/meteor-minus --merge --delete-branch`. This preserves upstream's commit hashes on `master` so GitHub shows `0 commits behind`. Feature and fix PRs continue using `--squash`. The section 6 audit still applies first.
 - **Wait & Sync:** Wait for the PR check to complete (`gh pr checks <branch> --repo j1mal/meteor-minus --watch`), then switch back to `master` and run `git pull origin master`.
 
 ## 6. External PR Security Audit (Mandatory)
