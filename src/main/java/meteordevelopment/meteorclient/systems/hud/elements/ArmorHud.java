@@ -6,6 +6,7 @@
 package meteordevelopment.meteorclient.systems.hud.elements;
 
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
+import meteordevelopment.meteorclient.renderer.text.VanillaTextRenderer;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
@@ -153,7 +154,9 @@ public class ArmorHud extends HudElement {
             double armorX, armorY;
 
             boolean durabilityText = durability.get() != Durability.Bar && durability.get() != Durability.None;
-            TextRenderer textRenderer = TextRenderer.get();
+            // The custom font draws its mesh at end(), before the gui renderer draws the queued items, so its text would sit
+            // under the armor icons. Vanilla text is queued with them and drawn on top, like the vanilla stack count.
+            TextRenderer textRenderer = VanillaTextRenderer.INSTANCE;
             if (durabilityText) textRenderer.begin(renderer.graphics, Hud.get().getTextScale());
 
             for (int position = 0; position < 4; position++) {
