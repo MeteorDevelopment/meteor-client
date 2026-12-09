@@ -8,6 +8,7 @@ package meteordevelopment.meteorclient.systems.extra;
 import meteordevelopment.meteorclient.gui.screens.extra.AestheticTitleScreen;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
+import meteordevelopment.meteorclient.settings.ProvidedStringSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.Settings;
@@ -43,6 +44,14 @@ public class MinusAestheticsConfig extends System<MinusAestheticsConfig> {
         .name("custom-cape")
         .description("Show the Meteor- custom cape on your back and elytra.")
         .defaultValue(true)
+        .build()
+    );
+
+    public final Setting<String> selectedCape = sgCape.add(new ProvidedStringSetting.Builder()
+        .name("cape")
+        .description("The cape to wear, taken from the bundled capes and the meteor-client/capes folder.")
+        .defaultValue(MinusCapeManager.DEFAULT_CAPE)
+        .supplier(MinusCapeManager::names)
         .build()
     );
 
