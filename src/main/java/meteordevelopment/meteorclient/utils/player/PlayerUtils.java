@@ -21,7 +21,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
@@ -107,8 +106,10 @@ public class PlayerUtils {
     public static void centerPlayer() {
         double x = Mth.floor(mc.player.getX()) + 0.5;
         double z = Mth.floor(mc.player.getZ()) + 0.5;
+        // Do not send a position packet here: vanilla sends one later this tick carrying this
+        // centered position, and a second position packet in the same tick is rejected by the
+        // server with "Invalid move player packet received".
         mc.player.setPos(x, mc.player.getY(), z);
-        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround(), mc.player.horizontalCollision));
     }
 
     @SuppressWarnings("DataFlowIssue")
