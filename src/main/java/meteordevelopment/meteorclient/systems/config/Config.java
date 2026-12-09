@@ -184,8 +184,8 @@ public class Config extends System<Config> {
 
     public final Setting<Integer> rotationHoldTicks = sgRotations.add(new IntSetting.Builder()
         .name("rotation-hold")
-        .description("Hold long to hold server side rotation when not sending any packets.")
-        .defaultValue(2)
+        .description("How long to hold server side rotation when not sending any packets.")
+        .defaultValue(1)
         .build()
     );
 
