@@ -32,11 +32,11 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 /** Discovers bundled and user capes and applies the selected one to the local player's back and elytra. */
 public final class MinusCapeManager {
-    public static final String DEFAULT_CAPE = "testcape";
+    public static final String DEFAULT_CAPE = "Blue Ender";
 
     private static final String BUNDLED_DIR = "assets/" + MeteorClient.MOD_ID + "/capes";
 
-    private static final Map<String, ClientAsset.Texture> CAPES = new TreeMap<>();
+    private static final Map<String, ClientAsset.Texture> CAPES = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private static final List<Identifier> USER_TEXTURES = new ArrayList<>();
 
     private static boolean loaded;
@@ -57,7 +57,7 @@ public final class MinusCapeManager {
         return config != null && config.customCape.get();
     }
 
-    /** Names of all discovered capes, without the file extension. */
+    /** Display names of all discovered capes, such as "Blue Ender" for blue_ender.png. */
     public static String[] names() {
         ensureLoaded();
         return CAPES.keySet().toArray(String[]::new);
@@ -106,7 +106,7 @@ public final class MinusCapeManager {
     private static ClientAsset.Texture selected() {
         ensureLoaded();
 
-        ClientAsset.Texture cape = CAPES.get(MinusAestheticsConfig.get().selectedCape.get());
+        ClientAsset.Texture cape = CAPES.get(displayName(MinusAestheticsConfig.get().selectedCape.get()));
         if (cape != null) return cape;
 
         cape = CAPES.get(DEFAULT_CAPE);
@@ -134,7 +134,7 @@ public final class MinusCapeManager {
             files.filter(MinusCapeManager::isPng).forEach(file -> {
                 String fileName = file.getFileName().toString();
                 Identifier id = Identifier.fromNamespaceAndPath(MeteorClient.MOD_ID, "capes/" + fileName);
-                CAPES.put(baseName(fileName), new ClientAsset.ResourceTexture(id, id));
+                CAPES.put(displayName(baseName(fileName)), new ClientAsset.ResourceTexture(id, id));
             });
         } catch (IOException e) {
             MeteorClient.LOG.error("Could not scan the bundled capes", e);
@@ -187,7 +187,7 @@ public final class MinusCapeManager {
         Identifier id = MeteorClient.identifier(path);
         mc.getTextureManager().register(id, new DynamicTexture(() -> id.toString(), image));
         USER_TEXTURES.add(id);
-        CAPES.put(name, new ClientAsset.ResourceTexture(id, id));
+        CAPES.put(displayName(name), new ClientAsset.ResourceTexture(id, id));
     }
 
     private static boolean isPng(Path file) {
@@ -196,5 +196,18 @@ public final class MinusCapeManager {
 
     private static String baseName(String fileName) {
         return fileName.substring(0, fileName.length() - ".png".length());
+    }
+
+    /** Turns a file name such as blue_ender into the display name Blue Ender. Applying it twice changes nothing. */
+    private static String displayName(String name) {
+        StringBuilder out = new StringBuilder();
+
+        for (String word : name.trim().split("[\\s_-]+")) {
+            if (word.isEmpty()) continue;
+            if (!out.isEmpty()) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
+        }
+
+        return out.toString();
     }
 }
