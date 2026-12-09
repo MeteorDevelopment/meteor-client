@@ -5,6 +5,7 @@
 
 package meteordevelopment.meteorclient.gui.widgets.input;
 
+import meteordevelopment.meteorclient.gui.utils.CharFilter;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 
 public class WLongEdit extends WHorizontalList {
@@ -16,6 +17,17 @@ public class WLongEdit extends WHorizontalList {
     public Runnable actionOnRelease;
 
     private WTextBox textBox;
+    private final CharFilter charFilter = new CharFilter() {
+        @Override
+        public boolean filter(String text, char c) {
+            return WLongEdit.this.filter(text, c);
+        }
+
+        @Override
+        public boolean isValidPaste(String text) {
+            return !text.equals("-");
+        }
+    };
 
     public WLongEdit(long value, long min, long max) {
         this.value = value;
@@ -25,7 +37,7 @@ public class WLongEdit extends WHorizontalList {
 
     @Override
     public void init() {
-        textBox = add(theme.textBox(Long.toString(value), this::filter)).minWidth(75).expandX().widget();
+        textBox = add(theme.textBox(Long.toString(value), charFilter)).minWidth(75).expandX().widget();
 
         textBox.actionOnUnfocused = () -> {
             long lastValue = value;
@@ -63,7 +75,7 @@ public class WLongEdit extends WHorizontalList {
 
         if (good && validate) {
             try {
-                Long.parseLong(text + c);
+                Long.parseLong(WTextBox.insertAtCursor(text, textBox.cursor, c));
             } catch (NumberFormatException _) {
                 good = false;
             }

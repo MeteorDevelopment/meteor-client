@@ -5,6 +5,7 @@
 
 package meteordevelopment.meteorclient.gui.widgets.input;
 
+import meteordevelopment.meteorclient.gui.utils.CharFilter;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 
 public class WIntEdit extends WHorizontalList {
@@ -19,6 +20,17 @@ public class WIntEdit extends WHorizontalList {
     public Runnable actionOnRelease;
 
     private WTextBox textBox;
+    private final CharFilter charFilter = new CharFilter() {
+        @Override
+        public boolean filter(String text, char c) {
+            return WIntEdit.this.filter(text, c);
+        }
+
+        @Override
+        public boolean isValidPaste(String text) {
+            return !text.equals("-");
+        }
+    };
     private WSlider slider;
 
     public WIntEdit(int value, int min, int max, int sliderMin, int sliderMax, boolean noSlider) {
@@ -33,7 +45,7 @@ public class WIntEdit extends WHorizontalList {
 
     @Override
     public void init() {
-        textBox = add(theme.textBox(Integer.toString(value), this::filter)).minWidth(75).widget();
+        textBox = add(theme.textBox(Integer.toString(value), charFilter)).minWidth(75).widget();
 
         if (noSlider) {
             add(theme.button("+")).widget().action = () -> setButton(get() + 1);
@@ -90,7 +102,7 @@ public class WIntEdit extends WHorizontalList {
 
         if (good && validate) {
             try {
-                Integer.parseInt(text + c);
+                Integer.parseInt(WTextBox.insertAtCursor(text, textBox.cursor, c));
             } catch (NumberFormatException _) {
                 good = false;
             }
