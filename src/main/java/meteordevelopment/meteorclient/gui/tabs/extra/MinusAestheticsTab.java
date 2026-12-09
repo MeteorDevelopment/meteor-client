@@ -9,7 +9,9 @@ import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.tabs.Tab;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.tabs.WindowTabScreen;
+import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.systems.extra.MinusAestheticsConfig;
+import meteordevelopment.meteorclient.systems.extra.MinusCapeManager;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -38,6 +40,13 @@ public class MinusAestheticsTab extends Tab {
         @Override
         public void initWidgets() {
             add(theme.settings(MinusAestheticsConfig.get().settings)).expandX();
+
+            WHorizontalList capeButtons = add(theme.horizontalList()).expandX().widget();
+            capeButtons.add(theme.button("Reload Capes")).expandX().widget().action = () -> {
+                MinusCapeManager.reload();
+                reload();
+            };
+            capeButtons.add(theme.button("Open Cape Folder")).expandX().widget().action = MinusCapeManager::openUserFolder;
         }
 
         @Override
