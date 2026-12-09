@@ -8,6 +8,7 @@ package meteordevelopment.meteorclient.utils.misc;
 import com.mojang.blaze3d.platform.InputConstants;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -24,6 +25,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         CONTROL(InputConstants.MOD_CONTROL),
         ALT(InputConstants.MOD_ALT),
         SUPER(InputConstants.MOD_SUPER),
+        CAPS_LOCK(InputConstants.MOD_CAPS_LOCK),
+        NUM_LOCK(InputConstants.MOD_NUM_LOCK),
         ;
 
         private static final Modifier[] VALUES = values();
@@ -40,6 +43,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
                 case SUPER -> Input.isKeyPressed(InputConstants.KEY_LGUI) || Input.isKeyPressed(InputConstants.KEY_RGUI);
                 case ALT -> Input.isKeyPressed(InputConstants.KEY_LALT) || Input.isKeyPressed(InputConstants.KEY_RALT);
                 case SHIFT -> Input.isKeyPressed(InputConstants.KEY_LSHIFT) || Input.isKeyPressed(InputConstants.KEY_RSHIFT);
+                case CAPS_LOCK -> Input.isKeyPressed(InputConstants.KEY_CAPSLOCK);
+                case NUM_LOCK -> Input.isKeyPressed(InputConstants.KEY_NUMLOCK);
             };
         }
 
@@ -179,7 +184,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
     }
 
     private boolean isKeyMod(InputConstants.Key key) {
-        return key.getValue() >= InputConstants.KEY_LCONTROL && key.getValue() <= InputConstants.KEY_RGUI;
+        return key.getValue() >= InputConstants.KEY_LALT && key.getValue() <= InputConstants.KEY_RGUI;
     }
 
     @Override
@@ -198,6 +203,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         if (modifiers.contains(Modifier.SUPER)) label.append("Cmd + ");
         if (modifiers.contains(Modifier.ALT)) label.append("Alt + ");
         if (modifiers.contains(Modifier.SHIFT)) label.append("Shift + ");
+        if (modifiers.contains(Modifier.CAPS_LOCK)) label.append("Caps Lock + ");
+        if (modifiers.contains(Modifier.NUM_LOCK)) label.append("Num Lock + ");
         label.append(key.getDisplayName().getString());
 
         return label.toString();
@@ -224,11 +231,21 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
 
         tag.putString("key", key.getName());
 
-        ListTag modifiersTag = new ListTag();
+        // Keep the modern modifier names separate so the legacy "modifiers" integer
+        // remains readable by 1.21.11 and older clients.
+        ListTag modifierNamesTag = new ListTag();
         for (Modifier modifier : modifiers) {
-            modifiersTag.add(StringTag.valueOf(modifier.name()));
+            modifierNamesTag.add(StringTag.valueOf(modifier.name()));
         }
-        tag.put("modifiers", modifiersTag);
+        tag.put("modifierNames", modifierNamesTag);
+
+        // Write the legacy GLFW fields as well as the current key name.
+        boolean isKeyboard = isKey();
+        tag.putBoolean("isKey", isKeyboard);
+        tag.putInt("value", isKeyboard
+            ? LegacyInputMappings.toGlfwKey(key.getValue())
+            : LegacyInputMappings.toGlfwMouseButton(key.getValue()));
+        tag.putInt("modifiers", toGlfwModifierMask());
 
         return tag;
     }
@@ -236,7 +253,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
     @Override
     public Keybind fromTag(CompoundTag tag) {
         if (tag.contains("key")) {
-            // New format: key name + modifier enum names
+            // Current format: key name + modifier enum names.
             try {
                 key = InputConstants.getKey(tag.getStringOr("key", ""));
             } catch (IllegalArgumentException e) {
@@ -244,33 +261,72 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             }
 
             modifiers.clear();
-            ListTag modifiersTag = tag.getListOrEmpty("modifiers");
-            for (int i = 0; i < modifiersTag.size(); i++) {
-                try {
-                    modifiers.add(Modifier.valueOf(modifiersTag.getStringOr(i, "")));
-                } catch (IllegalArgumentException _) {
-                }
+            if (tag.get("modifiers") instanceof ListTag modifiersTag) {
+                // Original 26.3 format.
+                readModifierNames(modifiersTag);
+            } else if (tag.get("modifierNames") instanceof ListTag modifierNamesTag) {
+                // Bidirectional migration format.
+                readModifierNames(modifierNamesTag);
+            } else {
+                // Legacy format: modifier bitmask stored as an integer.
+                modifiers.addAll(fromGlfwModifierMask(tag.getIntOr("modifiers", 0)));
             }
         } else {
-            // Legacy format: raw ints (GLFW)
+            // Legacy format: raw GLFW keycodes, mouse buttons and modifier bitmask.
             Optional<Boolean> isKeyOpt = tag.getBoolean("isKey");
             Optional<Integer> valueOpt = tag.getInt("value");
 
-            // check for empty config and check for legacy empty keybind (false & 0)
             if (isKeyOpt.isEmpty() || valueOpt.isEmpty() || (!isKeyOpt.get() && valueOpt.get() == 0)) {
                 reset();
             } else {
-                boolean isKey = isKeyOpt.get();
-                int value = isKey
-                    ? LegacyMappings.KEY.get(valueOpt.get().intValue())
-                    : LegacyMappings.translateMouse(valueOpt.get());
+                boolean isKeyboard = isKeyOpt.get();
+                int glfwKeyOrButton = valueOpt.get();
+                int sdlKeyOrButton = isKeyboard
+                    ? LegacyInputMappings.toSdlKey(glfwKeyOrButton)
+                    : LegacyInputMappings.toSdlMouseButton(glfwKeyOrButton);
 
-                int mods = tag.getIntOr("modifiers", 0);
-                set(isKey ? keyboard(value) : mouse(value), isKey ? Modifier.fromRawValue(LegacyMappings.translateModifiers(mods)) : Set.of());
+                InputConstants.Key currentKey = isKeyboard
+                    ? (sdlKeyOrButton == InputConstants.UNKNOWN.getValue() ? InputConstants.UNKNOWN : keyboard(sdlKeyOrButton))
+                    : mouse(sdlKeyOrButton);
+
+                int glfwModifierMask = tag.getIntOr("modifiers", 0);
+                set(currentKey, isKeyboard ? fromGlfwModifierMask(glfwModifierMask) : Set.of());
             }
         }
 
         return this;
+    }
+
+    private void readModifierNames(ListTag modifierNamesTag) {
+        for (int i = 0; i < modifierNamesTag.size(); i++) {
+            try {
+                modifiers.add(Modifier.valueOf(modifierNamesTag.getStringOr(i, "")));
+            } catch (IllegalArgumentException _) {
+                // Ignore modifier names introduced by newer versions.
+            }
+        }
+    }
+
+    private static EnumSet<Modifier> fromGlfwModifierMask(int glfwModifierMask) {
+        EnumSet<Modifier> modifiers = EnumSet.noneOf(Modifier.class);
+        if ((glfwModifierMask & 0x01) != 0) modifiers.add(Modifier.SHIFT);
+        if ((glfwModifierMask & 0x02) != 0) modifiers.add(Modifier.CONTROL);
+        if ((glfwModifierMask & 0x04) != 0) modifiers.add(Modifier.ALT);
+        if ((glfwModifierMask & 0x08) != 0) modifiers.add(Modifier.SUPER);
+        if ((glfwModifierMask & 0x10) != 0) modifiers.add(Modifier.CAPS_LOCK);
+        if ((glfwModifierMask & 0x20) != 0) modifiers.add(Modifier.NUM_LOCK);
+        return modifiers;
+    }
+
+    private int toGlfwModifierMask() {
+        int glfwModifierMask = 0;
+        if (modifiers.contains(Modifier.SHIFT)) glfwModifierMask |= 0x01;
+        if (modifiers.contains(Modifier.CONTROL)) glfwModifierMask |= 0x02;
+        if (modifiers.contains(Modifier.ALT)) glfwModifierMask |= 0x04;
+        if (modifiers.contains(Modifier.SUPER)) glfwModifierMask |= 0x08;
+        if (modifiers.contains(Modifier.CAPS_LOCK)) glfwModifierMask |= 0x10;
+        if (modifiers.contains(Modifier.NUM_LOCK)) glfwModifierMask |= 0x20;
+        return glfwModifierMask;
     }
 
     private static InputConstants.Key keyboard(int key) {
@@ -281,157 +337,182 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         return InputConstants.Type.MOUSE.getOrCreate(button);
     }
 
-    private static class LegacyMappings {
-        private static final Int2IntMap KEY = new Int2IntOpenHashMap();
+    private static class LegacyInputMappings {
+        private static final Int2IntMap GLFW_TO_SDL_KEYS = new Int2IntOpenHashMap();
 
         static {
-            KEY.defaultReturnValue(InputConstants.UNKNOWN.getValue());
+            GLFW_TO_SDL_KEYS.defaultReturnValue(InputConstants.UNKNOWN.getValue());
 
-            KEY.put(32, InputConstants.KEY_SPACE);
-            KEY.put(39, InputConstants.KEY_APOSTROPHE);
-            KEY.put(44, InputConstants.KEY_COMMA);
-            KEY.put(45, InputConstants.KEY_MINUS);
-            KEY.put(46, InputConstants.KEY_PERIOD);
-            KEY.put(47, InputConstants.KEY_SLASH);
-            KEY.put(48, InputConstants.KEY_0);
-            KEY.put(49, InputConstants.KEY_1);
-            KEY.put(50, InputConstants.KEY_2);
-            KEY.put(51, InputConstants.KEY_3);
-            KEY.put(52, InputConstants.KEY_4);
-            KEY.put(53, InputConstants.KEY_5);
-            KEY.put(54, InputConstants.KEY_6);
-            KEY.put(55, InputConstants.KEY_7);
-            KEY.put(56, InputConstants.KEY_8);
-            KEY.put(57, InputConstants.KEY_9);
-            KEY.put(59, InputConstants.KEY_SEMICOLON);
-            KEY.put(61, InputConstants.KEY_EQUALS);
-            KEY.put(65, InputConstants.KEY_A);
-            KEY.put(66, InputConstants.KEY_B);
-            KEY.put(67, InputConstants.KEY_C);
-            KEY.put(68, InputConstants.KEY_D);
-            KEY.put(69, InputConstants.KEY_E);
-            KEY.put(70, InputConstants.KEY_F);
-            KEY.put(71, InputConstants.KEY_G);
-            KEY.put(72, InputConstants.KEY_H);
-            KEY.put(73, InputConstants.KEY_I);
-            KEY.put(74, InputConstants.KEY_J);
-            KEY.put(75, InputConstants.KEY_K);
-            KEY.put(76, InputConstants.KEY_L);
-            KEY.put(77, InputConstants.KEY_M);
-            KEY.put(78, InputConstants.KEY_N);
-            KEY.put(79, InputConstants.KEY_O);
-            KEY.put(80, InputConstants.KEY_P);
-            KEY.put(81, InputConstants.KEY_Q);
-            KEY.put(82, InputConstants.KEY_R);
-            KEY.put(83, InputConstants.KEY_S);
-            KEY.put(84, InputConstants.KEY_T);
-            KEY.put(85, InputConstants.KEY_U);
-            KEY.put(86, InputConstants.KEY_V);
-            KEY.put(87, InputConstants.KEY_W);
-            KEY.put(88, InputConstants.KEY_X);
-            KEY.put(89, InputConstants.KEY_Y);
-            KEY.put(90, InputConstants.KEY_Z);
-            KEY.put(91, InputConstants.KEY_LBRACKET);
-            KEY.put(92, InputConstants.KEY_BACKSLASH);
-            KEY.put(93, InputConstants.KEY_RBRACKET);
-            KEY.put(96, InputConstants.KEY_GRAVE);
-            KEY.put(161, SDLScancode.SDL_SCANCODE_NONUSBACKSLASH); // WORLD_1 -> key.keyboard.world.1
-            KEY.put(162, SDLScancode.SDL_SCANCODE_NONUSHASH);      // WORLD_2 -> key.keyboard.world.2
-            KEY.put(256, InputConstants.KEY_ESCAPE);
-            KEY.put(257, InputConstants.KEY_RETURN);
-            KEY.put(258, InputConstants.KEY_TAB);
-            KEY.put(259, InputConstants.KEY_BACKSPACE);
-            KEY.put(260, InputConstants.KEY_INSERT);
-            KEY.put(261, InputConstants.KEY_DELETE);
-            KEY.put(262, InputConstants.KEY_RIGHT);
-            KEY.put(263, InputConstants.KEY_LEFT);
-            KEY.put(264, InputConstants.KEY_DOWN);
-            KEY.put(265, InputConstants.KEY_UP);
-            KEY.put(266, InputConstants.KEY_PAGEUP);
-            KEY.put(267, InputConstants.KEY_PAGEDOWN);
-            KEY.put(268, InputConstants.KEY_HOME);
-            KEY.put(269, InputConstants.KEY_END);
-            KEY.put(280, InputConstants.KEY_CAPSLOCK);
-            KEY.put(281, InputConstants.KEY_SCROLLLOCK);
-            KEY.put(282, InputConstants.KEY_NUMLOCK);
-            KEY.put(283, InputConstants.KEY_PRINTSCREEN);
-            KEY.put(284, InputConstants.KEY_PAUSE);
-            KEY.put(290, InputConstants.KEY_F1);
-            KEY.put(291, InputConstants.KEY_F2);
-            KEY.put(292, InputConstants.KEY_F3);
-            KEY.put(293, InputConstants.KEY_F4);
-            KEY.put(294, InputConstants.KEY_F5);
-            KEY.put(295, InputConstants.KEY_F6);
-            KEY.put(296, InputConstants.KEY_F7);
-            KEY.put(297, InputConstants.KEY_F8);
-            KEY.put(298, InputConstants.KEY_F9);
-            KEY.put(299, InputConstants.KEY_F10);
-            KEY.put(300, InputConstants.KEY_F11);
-            KEY.put(301, InputConstants.KEY_F12);
-            KEY.put(302, InputConstants.KEY_F13);
-            KEY.put(303, InputConstants.KEY_F14);
-            KEY.put(304, InputConstants.KEY_F15);
-            KEY.put(305, InputConstants.KEY_F16);
-            KEY.put(306, InputConstants.KEY_F17);
-            KEY.put(307, InputConstants.KEY_F18);
-            KEY.put(308, InputConstants.KEY_F19);
-            KEY.put(309, InputConstants.KEY_F20);
-            KEY.put(310, InputConstants.KEY_F21);
-            KEY.put(311, InputConstants.KEY_F22);
-            KEY.put(312, InputConstants.KEY_F23);
-            KEY.put(313, InputConstants.KEY_F24);
+            GLFW_TO_SDL_KEYS.put(32, InputConstants.KEY_SPACE);
+            GLFW_TO_SDL_KEYS.put(39, InputConstants.KEY_APOSTROPHE);
+            GLFW_TO_SDL_KEYS.put(44, InputConstants.KEY_COMMA);
+            GLFW_TO_SDL_KEYS.put(45, InputConstants.KEY_MINUS);
+            GLFW_TO_SDL_KEYS.put(46, InputConstants.KEY_PERIOD);
+            GLFW_TO_SDL_KEYS.put(47, InputConstants.KEY_SLASH);
+            GLFW_TO_SDL_KEYS.put(48, InputConstants.KEY_0);
+            GLFW_TO_SDL_KEYS.put(49, InputConstants.KEY_1);
+            GLFW_TO_SDL_KEYS.put(50, InputConstants.KEY_2);
+            GLFW_TO_SDL_KEYS.put(51, InputConstants.KEY_3);
+            GLFW_TO_SDL_KEYS.put(52, InputConstants.KEY_4);
+            GLFW_TO_SDL_KEYS.put(53, InputConstants.KEY_5);
+            GLFW_TO_SDL_KEYS.put(54, InputConstants.KEY_6);
+            GLFW_TO_SDL_KEYS.put(55, InputConstants.KEY_7);
+            GLFW_TO_SDL_KEYS.put(56, InputConstants.KEY_8);
+            GLFW_TO_SDL_KEYS.put(57, InputConstants.KEY_9);
+            GLFW_TO_SDL_KEYS.put(59, InputConstants.KEY_SEMICOLON);
+            GLFW_TO_SDL_KEYS.put(61, InputConstants.KEY_EQUALS);
+            GLFW_TO_SDL_KEYS.put(65, InputConstants.KEY_A);
+            GLFW_TO_SDL_KEYS.put(66, InputConstants.KEY_B);
+            GLFW_TO_SDL_KEYS.put(67, InputConstants.KEY_C);
+            GLFW_TO_SDL_KEYS.put(68, InputConstants.KEY_D);
+            GLFW_TO_SDL_KEYS.put(69, InputConstants.KEY_E);
+            GLFW_TO_SDL_KEYS.put(70, InputConstants.KEY_F);
+            GLFW_TO_SDL_KEYS.put(71, InputConstants.KEY_G);
+            GLFW_TO_SDL_KEYS.put(72, InputConstants.KEY_H);
+            GLFW_TO_SDL_KEYS.put(73, InputConstants.KEY_I);
+            GLFW_TO_SDL_KEYS.put(74, InputConstants.KEY_J);
+            GLFW_TO_SDL_KEYS.put(75, InputConstants.KEY_K);
+            GLFW_TO_SDL_KEYS.put(76, InputConstants.KEY_L);
+            GLFW_TO_SDL_KEYS.put(77, InputConstants.KEY_M);
+            GLFW_TO_SDL_KEYS.put(78, InputConstants.KEY_N);
+            GLFW_TO_SDL_KEYS.put(79, InputConstants.KEY_O);
+            GLFW_TO_SDL_KEYS.put(80, InputConstants.KEY_P);
+            GLFW_TO_SDL_KEYS.put(81, InputConstants.KEY_Q);
+            GLFW_TO_SDL_KEYS.put(82, InputConstants.KEY_R);
+            GLFW_TO_SDL_KEYS.put(83, InputConstants.KEY_S);
+            GLFW_TO_SDL_KEYS.put(84, InputConstants.KEY_T);
+            GLFW_TO_SDL_KEYS.put(85, InputConstants.KEY_U);
+            GLFW_TO_SDL_KEYS.put(86, InputConstants.KEY_V);
+            GLFW_TO_SDL_KEYS.put(87, InputConstants.KEY_W);
+            GLFW_TO_SDL_KEYS.put(88, InputConstants.KEY_X);
+            GLFW_TO_SDL_KEYS.put(89, InputConstants.KEY_Y);
+            GLFW_TO_SDL_KEYS.put(90, InputConstants.KEY_Z);
+            GLFW_TO_SDL_KEYS.put(91, InputConstants.KEY_LBRACKET);
+            GLFW_TO_SDL_KEYS.put(92, InputConstants.KEY_BACKSLASH);
+            GLFW_TO_SDL_KEYS.put(93, InputConstants.KEY_RBRACKET);
+            GLFW_TO_SDL_KEYS.put(96, InputConstants.KEY_GRAVE);
+            GLFW_TO_SDL_KEYS.put(161, SDLScancode.SDL_SCANCODE_NONUSBACKSLASH); // WORLD_1 -> key.keyboard.world.1
+            GLFW_TO_SDL_KEYS.put(162, SDLScancode.SDL_SCANCODE_NONUSHASH);      // WORLD_2 -> key.keyboard.world.2
+            GLFW_TO_SDL_KEYS.put(256, InputConstants.KEY_ESCAPE);
+            GLFW_TO_SDL_KEYS.put(257, InputConstants.KEY_RETURN);
+            GLFW_TO_SDL_KEYS.put(258, InputConstants.KEY_TAB);
+            GLFW_TO_SDL_KEYS.put(259, InputConstants.KEY_BACKSPACE);
+            GLFW_TO_SDL_KEYS.put(260, InputConstants.KEY_INSERT);
+            GLFW_TO_SDL_KEYS.put(261, InputConstants.KEY_DELETE);
+            GLFW_TO_SDL_KEYS.put(262, InputConstants.KEY_RIGHT);
+            GLFW_TO_SDL_KEYS.put(263, InputConstants.KEY_LEFT);
+            GLFW_TO_SDL_KEYS.put(264, InputConstants.KEY_DOWN);
+            GLFW_TO_SDL_KEYS.put(265, InputConstants.KEY_UP);
+            GLFW_TO_SDL_KEYS.put(266, InputConstants.KEY_PAGEUP);
+            GLFW_TO_SDL_KEYS.put(267, InputConstants.KEY_PAGEDOWN);
+            GLFW_TO_SDL_KEYS.put(268, InputConstants.KEY_HOME);
+            GLFW_TO_SDL_KEYS.put(269, InputConstants.KEY_END);
+            GLFW_TO_SDL_KEYS.put(280, InputConstants.KEY_CAPSLOCK);
+            GLFW_TO_SDL_KEYS.put(281, InputConstants.KEY_SCROLLLOCK);
+            GLFW_TO_SDL_KEYS.put(282, InputConstants.KEY_NUMLOCK);
+            GLFW_TO_SDL_KEYS.put(283, InputConstants.KEY_PRINTSCREEN);
+            GLFW_TO_SDL_KEYS.put(284, InputConstants.KEY_PAUSE);
+            GLFW_TO_SDL_KEYS.put(290, InputConstants.KEY_F1);
+            GLFW_TO_SDL_KEYS.put(291, InputConstants.KEY_F2);
+            GLFW_TO_SDL_KEYS.put(292, InputConstants.KEY_F3);
+            GLFW_TO_SDL_KEYS.put(293, InputConstants.KEY_F4);
+            GLFW_TO_SDL_KEYS.put(294, InputConstants.KEY_F5);
+            GLFW_TO_SDL_KEYS.put(295, InputConstants.KEY_F6);
+            GLFW_TO_SDL_KEYS.put(296, InputConstants.KEY_F7);
+            GLFW_TO_SDL_KEYS.put(297, InputConstants.KEY_F8);
+            GLFW_TO_SDL_KEYS.put(298, InputConstants.KEY_F9);
+            GLFW_TO_SDL_KEYS.put(299, InputConstants.KEY_F10);
+            GLFW_TO_SDL_KEYS.put(300, InputConstants.KEY_F11);
+            GLFW_TO_SDL_KEYS.put(301, InputConstants.KEY_F12);
+            GLFW_TO_SDL_KEYS.put(302, InputConstants.KEY_F13);
+            GLFW_TO_SDL_KEYS.put(303, InputConstants.KEY_F14);
+            GLFW_TO_SDL_KEYS.put(304, InputConstants.KEY_F15);
+            GLFW_TO_SDL_KEYS.put(305, InputConstants.KEY_F16);
+            GLFW_TO_SDL_KEYS.put(306, InputConstants.KEY_F17);
+            GLFW_TO_SDL_KEYS.put(307, InputConstants.KEY_F18);
+            GLFW_TO_SDL_KEYS.put(308, InputConstants.KEY_F19);
+            GLFW_TO_SDL_KEYS.put(309, InputConstants.KEY_F20);
+            GLFW_TO_SDL_KEYS.put(310, InputConstants.KEY_F21);
+            GLFW_TO_SDL_KEYS.put(311, InputConstants.KEY_F22);
+            GLFW_TO_SDL_KEYS.put(312, InputConstants.KEY_F23);
+            GLFW_TO_SDL_KEYS.put(313, InputConstants.KEY_F24);
             // 314 (F25): no SDL scancode
-            KEY.put(320, InputConstants.KEY_NUMPAD0);
-            KEY.put(321, InputConstants.KEY_NUMPAD1);
-            KEY.put(322, InputConstants.KEY_NUMPAD2);
-            KEY.put(323, InputConstants.KEY_NUMPAD3);
-            KEY.put(324, InputConstants.KEY_NUMPAD4);
-            KEY.put(325, InputConstants.KEY_NUMPAD5);
-            KEY.put(326, InputConstants.KEY_NUMPAD6);
-            KEY.put(327, InputConstants.KEY_NUMPAD7);
-            KEY.put(328, InputConstants.KEY_NUMPAD8);
-            KEY.put(329, InputConstants.KEY_NUMPAD9);
-            KEY.put(330, SDLScancode.SDL_SCANCODE_KP_PERIOD); // KP_DECIMAL is the numpad "." key, not 26.3's keypad.decimal (220)
-            KEY.put(331, SDLScancode.SDL_SCANCODE_KP_DIVIDE);
-            KEY.put(332, InputConstants.KEY_MULTIPLY);
-            KEY.put(333, SDLScancode.SDL_SCANCODE_KP_MINUS);
-            KEY.put(334, InputConstants.KEY_ADD);
-            KEY.put(335, InputConstants.KEY_NUMPADENTER);
-            KEY.put(336, InputConstants.KEY_NUMPADEQUALS);
-            KEY.put(340, InputConstants.KEY_LSHIFT);
-            KEY.put(341, InputConstants.KEY_LCONTROL);
-            KEY.put(342, InputConstants.KEY_LALT);
-            KEY.put(343, InputConstants.KEY_LGUI);
-            KEY.put(344, InputConstants.KEY_RSHIFT);
-            KEY.put(345, InputConstants.KEY_RCONTROL);
-            KEY.put(346, InputConstants.KEY_RALT);
-            KEY.put(347, InputConstants.KEY_RGUI);
-            KEY.put(348, SDLScancode.SDL_SCANCODE_APPLICATION); // MENU is the context-menu key, not 26.3's key.keyboard.menu (118)
+            GLFW_TO_SDL_KEYS.put(320, InputConstants.KEY_NUMPAD0);
+            GLFW_TO_SDL_KEYS.put(321, InputConstants.KEY_NUMPAD1);
+            GLFW_TO_SDL_KEYS.put(322, InputConstants.KEY_NUMPAD2);
+            GLFW_TO_SDL_KEYS.put(323, InputConstants.KEY_NUMPAD3);
+            GLFW_TO_SDL_KEYS.put(324, InputConstants.KEY_NUMPAD4);
+            GLFW_TO_SDL_KEYS.put(325, InputConstants.KEY_NUMPAD5);
+            GLFW_TO_SDL_KEYS.put(326, InputConstants.KEY_NUMPAD6);
+            GLFW_TO_SDL_KEYS.put(327, InputConstants.KEY_NUMPAD7);
+            GLFW_TO_SDL_KEYS.put(328, InputConstants.KEY_NUMPAD8);
+            GLFW_TO_SDL_KEYS.put(329, InputConstants.KEY_NUMPAD9);
+            GLFW_TO_SDL_KEYS.put(330, SDLScancode.SDL_SCANCODE_KP_PERIOD); // KP_DECIMAL is the numpad "." key, not 26.3's keypad.decimal (220)
+            GLFW_TO_SDL_KEYS.put(331, SDLScancode.SDL_SCANCODE_KP_DIVIDE);
+            GLFW_TO_SDL_KEYS.put(332, InputConstants.KEY_MULTIPLY);
+            GLFW_TO_SDL_KEYS.put(333, SDLScancode.SDL_SCANCODE_KP_MINUS);
+            GLFW_TO_SDL_KEYS.put(334, InputConstants.KEY_ADD);
+            GLFW_TO_SDL_KEYS.put(335, InputConstants.KEY_NUMPADENTER);
+            GLFW_TO_SDL_KEYS.put(336, InputConstants.KEY_NUMPADEQUALS);
+            GLFW_TO_SDL_KEYS.put(340, InputConstants.KEY_LSHIFT);
+            GLFW_TO_SDL_KEYS.put(341, InputConstants.KEY_LCONTROL);
+            GLFW_TO_SDL_KEYS.put(342, InputConstants.KEY_LALT);
+            GLFW_TO_SDL_KEYS.put(343, InputConstants.KEY_LGUI);
+            GLFW_TO_SDL_KEYS.put(344, InputConstants.KEY_RSHIFT);
+            GLFW_TO_SDL_KEYS.put(345, InputConstants.KEY_RCONTROL);
+            GLFW_TO_SDL_KEYS.put(346, InputConstants.KEY_RALT);
+            GLFW_TO_SDL_KEYS.put(347, InputConstants.KEY_RGUI);
+            GLFW_TO_SDL_KEYS.put(348, SDLScancode.SDL_SCANCODE_APPLICATION); // MENU is the context-menu key, not 26.3's key.keyboard.menu (118)
         }
 
-        private static int translateMouse(int glfwMouse) {
-            // SDLMouse defines up to 5
-            // InputConstants defines up to 8
-            // Windows & macOS support only 5
-            // some linux distros go up to 48
-            // i don't care
-            // GLFW numbers right before middle (0 left, 1 right, 2 middle), SDL the other way round
-            return switch (glfwMouse) {
+        private static int toSdlMouseButton(int glfwMouseButton) {
+            // GLFW: left=0, right=1, middle=2. SDL: left=1, middle=2, right=3.
+            return switch (glfwMouseButton) {
                 case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
                 case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
-                default -> glfwMouse + 1;
+                default -> glfwMouseButton + 1;
             };
         }
 
-        private static int translateModifiers(int glfwMods) {
-            int mods = 0;
-            if ((glfwMods & 0x01) != 0) mods |= InputConstants.MOD_SHIFT;
-            if ((glfwMods & 0x02) != 0) mods |= InputConstants.MOD_CONTROL;
-            if ((glfwMods & 0x04) != 0) mods |= InputConstants.MOD_ALT;
-            if ((glfwMods & 0x08) != 0) mods |= InputConstants.MOD_SUPER;
-            if ((glfwMods & 0x10) != 0) mods |= InputConstants.MOD_CAPS_LOCK;
-            if ((glfwMods & 0x20) != 0) mods |= InputConstants.MOD_NUM_LOCK;
-            return mods;
+        private static int toGlfwMouseButton(int sdlMouseButton) {
+            return switch (sdlMouseButton) {
+                case InputConstants.MOUSE_BUTTON_LEFT -> 0;
+                case InputConstants.MOUSE_BUTTON_RIGHT -> 1;
+                case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+                // GLFW's empty-key sentinel is (isKey=false, value=0).
+                default -> sdlMouseButton >= 4 && sdlMouseButton <= 16 ? sdlMouseButton - 1 : 0;
+            };
         }
+
+        private static int toSdlKey(int glfwKey) {
+            return GLFW_TO_SDL_KEYS.get(glfwKey);
+        }
+
+        private static int toGlfwKey(int sdlKey) {
+            return SDL_TO_GLFW_KEYS.get(sdlKey);
+        }
+
+        private static final Int2IntMap SDL_TO_GLFW_KEYS = createSdlToGlfwKeyMap();
+
+        private static Int2IntMap createSdlToGlfwKeyMap() {
+            Int2IntMap reverse = new Int2IntOpenHashMap();
+            reverse.defaultReturnValue(-1); // GLFW's unknown key value.
+            IntOpenHashSet ambiguous = new IntOpenHashSet();
+
+            for (Int2IntMap.Entry entry : GLFW_TO_SDL_KEYS.int2IntEntrySet()) {
+                int sdlKey = entry.getIntValue();
+                if (sdlKey == InputConstants.UNKNOWN.getValue() || ambiguous.contains(sdlKey)) continue;
+
+                if (reverse.containsKey(sdlKey)) {
+                    reverse.remove(sdlKey);
+                    ambiguous.add(sdlKey);
+                } else {
+                    reverse.put(sdlKey, entry.getIntKey());
+                }
+            }
+
+            return reverse;
+        }
+
     }
 }
