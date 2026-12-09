@@ -278,6 +278,8 @@ public class Tracers extends Module {
 
         Renderer2D.COLOR.begin();
 
+        Vector3d projection = new Vector3d();
+
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (shouldBeIgnored(entity)) continue;
 
@@ -288,13 +290,15 @@ public class Tracers extends Module {
 
             Vec2 screenCenter = new Vec2(mc.getWindow().getWidth() / 2.f, mc.getWindow().getHeight() / 2.f);
 
-            Vector3d projection = new Vector3d(entity.xo, entity.yo, entity.zo);
-            boolean projSucceeded = NametagUtils.to2D(projection, 1, false, false);
+            double x = entity.xo + (entity.getX() - entity.xo) * event.tickDelta;
+            double y = entity.yo + (entity.getY() - entity.yo) * event.tickDelta;
+            double z = entity.zo + (entity.getZ() - entity.zo) * event.tickDelta;
+            double height = entity.getBbHeight();
 
-            if (projSucceeded && projection.x > 0.f && projection.x < mc.getWindow().getWidth() && projection.y > 0.f && projection.y < mc.getWindow().getHeight())
+            if (isOnScreen(projection, x, y, z) || isOnScreen(projection, x, y + height / 2, z) || isOnScreen(projection, x, y + height, z))
                 continue;
 
-            projection = new Vector3d(entity.xo, entity.yo, entity.zo);
+            projection.set(x, y + height / 2, z);
             NametagUtils.to2D(projection, 1, false, true);
 
             Vector2f angle = vectorAngles(new Vector3d(screenCenter.x - projection.x, screenCenter.y - projection.y, 0));
@@ -326,6 +330,14 @@ public class Tracers extends Module {
         }
 
         Renderer2D.COLOR.render();
+    }
+
+    private boolean isOnScreen(Vector3d projection, double x, double y, double z) {
+        projection.set(x, y, z);
+
+        return NametagUtils.to2D(projection, 1, false, false)
+            && projection.x > 0 && projection.x < mc.getWindow().getWidth()
+            && projection.y > 0 && projection.y < mc.getWindow().getHeight();
     }
 
     private void rotateTriangle(Vector2f[] points, float ang) {
