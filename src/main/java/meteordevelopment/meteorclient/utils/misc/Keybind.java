@@ -285,7 +285,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
                     ? LegacyInputMappings.toSdlKey(glfwKeyOrButton)
                     : LegacyInputMappings.toSdlMouseButton(glfwKeyOrButton);
 
-                InputConstants.Key currentKey = keyboard
+                InputConstants.Key currentKey = isKeyboard
                     ? (sdlKeyOrButton == InputConstants.UNKNOWN.getValue() ? InputConstants.UNKNOWN : keyboard(sdlKeyOrButton))
                     : mouse(sdlKeyOrButton);
 
@@ -297,10 +297,10 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         return this;
     }
 
-    private void readModifierNames(ListTag tag) {
-        for (int i = 0; i < tag.size(); i++) {
+    private void readModifierNames(ListTag modifierNamesTag) {
+        for (int i = 0; i < modifierNamesTag.size(); i++) {
             try {
-                modifiers.add(Modifier.valueOf(tag.getStringOr(i, "")));
+                modifiers.add(Modifier.valueOf(modifierNamesTag.getStringOr(i, "")));
             } catch (IllegalArgumentException _) {
                 // Ignore modifier names introduced by newer versions.
             }
@@ -470,7 +470,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             return switch (glfwMouseButton) {
                 case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
                 case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
-                default -> glfwMouse + 1;
+                default -> glfwMouseButton + 1;
             };
         }
 
