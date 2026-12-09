@@ -240,9 +240,9 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         tag.put("modifierNames", modifierNamesTag);
 
         // Write the legacy GLFW fields as well as the current key name.
-        boolean keyboard = isKey();
-        tag.putBoolean("isKey", keyboard);
-        tag.putInt("value", keyboard
+        boolean isKeyboard = isKey();
+        tag.putBoolean("isKey", isKeyboard);
+        tag.putInt("value", isKeyboard
             ? LegacyInputMappings.toGlfwKey(key.getValue())
             : LegacyInputMappings.toGlfwMouseButton(key.getValue()));
         tag.putInt("modifiers", toGlfwModifierMask());
@@ -279,9 +279,9 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             if (isKeyOpt.isEmpty() || valueOpt.isEmpty() || (!isKeyOpt.get() && valueOpt.get() == 0)) {
                 reset();
             } else {
-                boolean keyboard = isKeyOpt.get();
+                boolean isKeyboard = isKeyOpt.get();
                 int glfwKeyOrButton = valueOpt.get();
-                int sdlKeyOrButton = keyboard
+                int sdlKeyOrButton = isKeyboard
                     ? LegacyInputMappings.toSdlKey(glfwKeyOrButton)
                     : LegacyInputMappings.toSdlMouseButton(glfwKeyOrButton);
 
@@ -290,7 +290,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
                     : mouse(sdlKeyOrButton);
 
                 int glfwModifierMask = tag.getIntOr("modifiers", 0);
-                set(currentKey, keyboard ? fromGlfwModifierMask(glfwModifierMask) : Set.of());
+                set(currentKey, isKeyboard ? fromGlfwModifierMask(glfwModifierMask) : Set.of());
             }
         }
 
@@ -307,15 +307,15 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         }
     }
 
-    private static EnumSet<Modifier> fromGlfwModifierMask(int modifiers) {
-        EnumSet<Modifier> result = EnumSet.noneOf(Modifier.class);
-        if ((modifiers & 0x01) != 0) result.add(Modifier.SHIFT);
-        if ((modifiers & 0x02) != 0) result.add(Modifier.CONTROL);
-        if ((modifiers & 0x04) != 0) result.add(Modifier.ALT);
-        if ((modifiers & 0x08) != 0) result.add(Modifier.SUPER);
-        if ((modifiers & 0x10) != 0) result.add(Modifier.CAPS_LOCK);
-        if ((modifiers & 0x20) != 0) result.add(Modifier.NUM_LOCK);
-        return result;
+    private static EnumSet<Modifier> fromGlfwModifierMask(int glfwModifierMask) {
+        EnumSet<Modifier> modifiers = EnumSet.noneOf(Modifier.class);
+        if ((glfwModifierMask & 0x01) != 0) modifiers.add(Modifier.SHIFT);
+        if ((glfwModifierMask & 0x02) != 0) modifiers.add(Modifier.CONTROL);
+        if ((glfwModifierMask & 0x04) != 0) modifiers.add(Modifier.ALT);
+        if ((glfwModifierMask & 0x08) != 0) modifiers.add(Modifier.SUPER);
+        if ((glfwModifierMask & 0x10) != 0) modifiers.add(Modifier.CAPS_LOCK);
+        if ((glfwModifierMask & 0x20) != 0) modifiers.add(Modifier.NUM_LOCK);
+        return modifiers;
     }
 
     private int toGlfwModifierMask() {
@@ -467,7 +467,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
 
         private static int toSdlMouseButton(int glfwMouseButton) {
             // GLFW: left=0, right=1, middle=2. SDL: left=1, middle=2, right=3.
-            return switch (glfwMouse) {
+            return switch (glfwMouseButton) {
                 case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
                 case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
                 default -> glfwMouse + 1;
@@ -475,12 +475,12 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         }
 
         private static int toGlfwMouseButton(int sdlMouseButton) {
-            return switch (currentMouse) {
+            return switch (sdlMouseButton) {
                 case InputConstants.MOUSE_BUTTON_LEFT -> 0;
                 case InputConstants.MOUSE_BUTTON_RIGHT -> 1;
                 case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
                 // GLFW's empty-key sentinel is (isKey=false, value=0).
-                default -> currentMouse >= 4 && currentMouse <= 16 ? currentMouse - 1 : 0;
+                default -> sdlMouseButton >= 4 && sdlMouseButton <= 16 ? sdlMouseButton - 1 : 0;
             };
         }
 
@@ -500,14 +500,14 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             IntOpenHashSet ambiguous = new IntOpenHashSet();
 
             for (Int2IntMap.Entry entry : GLFW_TO_SDL_KEYS.int2IntEntrySet()) {
-                int current = entry.getIntValue();
-                if (current == InputConstants.UNKNOWN.getValue() || ambiguous.contains(current)) continue;
+                int sdlKey = entry.getIntValue();
+                if (sdlKey == InputConstants.UNKNOWN.getValue() || ambiguous.contains(sdlKey)) continue;
 
-                if (reverse.containsKey(current)) {
-                    reverse.remove(current);
-                    ambiguous.add(current);
+                if (reverse.containsKey(sdlKey)) {
+                    reverse.remove(sdlKey);
+                    ambiguous.add(sdlKey);
                 } else {
-                    reverse.put(current, entry.getIntKey());
+                    reverse.put(sdlKey, entry.getIntKey());
                 }
             }
 
