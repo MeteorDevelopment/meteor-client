@@ -50,6 +50,13 @@ public class KillAura extends Module {
     private final SettingGroup sgTargeting = settings.createGroup("Targeting");
     private final SettingGroup sgTiming = settings.createGroup("Timing");
 
+    private final Setting<Boolean> ignoreBots = sgTargeting.add(new BoolSetting.Builder()
+        .name("ignore-bots")
+        .description("Ignores likely NPCs using a conservative player-list latency and entity-age heuristic.")
+        .defaultValue(false)
+        .build()
+    );
+
     // General
 
     private final Setting<AttackItems> attackWhenHolding = sgGeneral.add(new EnumSetting.Builder<AttackItems>()
@@ -423,6 +430,7 @@ public class KillAura extends Module {
                 return false;
         }
         if (entity instanceof Player player) {
+            if (ignoreBots.get() && EntityUtils.isLikelyBot(player)) return false;
             if (player.isCreative()) return false;
             if (!Friends.get().shouldAttack(player)) return false;
             if (shieldMode.get() == ShieldMode.Ignore && player.isBlocking()) return false;
