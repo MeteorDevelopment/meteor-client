@@ -25,6 +25,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         CONTROL(InputConstants.MOD_CONTROL),
         ALT(InputConstants.MOD_ALT),
         SUPER(InputConstants.MOD_SUPER),
+        CAPS_LOCK(InputConstants.MOD_CAPS_LOCK),
+        NUM_LOCK(InputConstants.MOD_NUM_LOCK),
         ;
 
         private static final Modifier[] VALUES = values();
@@ -41,6 +43,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
                 case SUPER -> Input.isKeyPressed(InputConstants.KEY_LGUI) || Input.isKeyPressed(InputConstants.KEY_RGUI);
                 case ALT -> Input.isKeyPressed(InputConstants.KEY_LALT) || Input.isKeyPressed(InputConstants.KEY_RALT);
                 case SHIFT -> Input.isKeyPressed(InputConstants.KEY_LSHIFT) || Input.isKeyPressed(InputConstants.KEY_RSHIFT);
+                case CAPS_LOCK -> Input.isKeyPressed(InputConstants.KEY_CAPSLOCK);
+                case NUM_LOCK -> Input.isKeyPressed(InputConstants.KEY_NUMLOCK);
             };
         }
 
@@ -199,6 +203,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         if (modifiers.contains(Modifier.SUPER)) label.append("Cmd + ");
         if (modifiers.contains(Modifier.ALT)) label.append("Alt + ");
         if (modifiers.contains(Modifier.SHIFT)) label.append("Shift + ");
+        if (modifiers.contains(Modifier.CAPS_LOCK)) label.append("Caps Lock + ");
+        if (modifiers.contains(Modifier.NUM_LOCK)) label.append("Num Lock + ");
         label.append(key.getDisplayName().getString());
 
         return label.toString();
@@ -307,6 +313,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         if ((glfwModifierMask & 0x02) != 0) modifiers.add(Modifier.CONTROL);
         if ((glfwModifierMask & 0x04) != 0) modifiers.add(Modifier.ALT);
         if ((glfwModifierMask & 0x08) != 0) modifiers.add(Modifier.SUPER);
+        if ((glfwModifierMask & 0x10) != 0) modifiers.add(Modifier.CAPS_LOCK);
+        if ((glfwModifierMask & 0x20) != 0) modifiers.add(Modifier.NUM_LOCK);
         return modifiers;
     }
 
@@ -316,6 +324,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
         if (modifiers.contains(Modifier.CONTROL)) glfwModifierMask |= 0x02;
         if (modifiers.contains(Modifier.ALT)) glfwModifierMask |= 0x04;
         if (modifiers.contains(Modifier.SUPER)) glfwModifierMask |= 0x08;
+        if (modifiers.contains(Modifier.CAPS_LOCK)) glfwModifierMask |= 0x10;
+        if (modifiers.contains(Modifier.NUM_LOCK)) glfwModifierMask |= 0x20;
         return glfwModifierMask;
     }
 
