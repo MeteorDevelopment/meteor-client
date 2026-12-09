@@ -247,9 +247,6 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             : LegacyMappings.toLegacyMouse(key.getValue()));
         tag.putInt("modifiers", toLegacyModifiers());
 
-        // Also retain the intermediate migration field understood by #6804 builds.
-        tag.putInt("modifierMask", toLegacyModifiers());
-
         return tag;
     }
 
@@ -270,8 +267,6 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
             } else if (tag.get("modifierNames") instanceof ListTag modifierNamesTag) {
                 // Bidirectional migration format.
                 readModifierNames(modifierNamesTag);
-            } else if (tag.contains("modifierMask")) {
-                modifiers.addAll(fromLegacyModifiers(tag.getIntOr("modifierMask", 0)));
             } else {
                 // Legacy format: modifier bitmask stored as an integer.
                 modifiers.addAll(fromLegacyModifiers(tag.getIntOr("modifiers", 0)));
@@ -501,7 +496,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
 
         private static Int2IntMap createReverseKeyMap() {
             Int2IntMap reverse = new Int2IntOpenHashMap();
-            reverse.defaultReturnValue(InputConstants.UNKNOWN.getValue());
+            reverse.defaultReturnValue(-1); // GLFW's unknown key value.
             IntOpenHashSet ambiguous = new IntOpenHashSet();
 
             for (Int2IntMap.Entry entry : KEY.int2IntEntrySet()) {
