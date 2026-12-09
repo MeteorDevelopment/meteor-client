@@ -37,6 +37,15 @@ public class MinusAestheticsConfig extends System<MinusAestheticsConfig> {
         .build()
     );
 
+    private final SettingGroup sgCape = settings.createGroup("Cape");
+
+    public final Setting<Boolean> customCape = sgCape.add(new BoolSetting.Builder()
+        .name("custom-cape")
+        .description("Show the Meteor- custom cape on your back and elytra.")
+        .defaultValue(true)
+        .build()
+    );
+
     public MinusAestheticsConfig() {
         super("minus-aesthetics");
     }
