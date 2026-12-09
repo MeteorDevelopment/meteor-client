@@ -72,36 +72,6 @@ final class GlassShapes {
         roundedRect(graphics, centerX - radius, centerY - radius, radius * 2, radius * 2, radius, color);
     }
 
-    /** A disc with a second, offset disc cut out of it. */
-    static void crescent(GuiGraphicsExtractor graphics, float centerX, float centerY, float radius, float cutOffsetX, float cutOffsetY, float cutRadius, int color) {
-        float scale = begin(graphics);
-
-        float cx = centerX * scale;
-        float cy = centerY * scale;
-        float r = radius * scale;
-        float cut = cutRadius * scale;
-
-        for (int row = (int) Math.floor(cy - r); row < Math.ceil(cy + r); row++) {
-            float dy = row + 0.5f - cy;
-            if (Math.abs(dy) >= r) continue;
-
-            float half = (float) Math.sqrt(r * r - dy * dy);
-            float cutDy = dy - cutOffsetY * scale;
-
-            if (Math.abs(cutDy) >= cut) {
-                span(graphics, cx - half, cx + half, row, color);
-                continue;
-            }
-
-            float cutHalf = (float) Math.sqrt(cut * cut - cutDy * cutDy);
-            float cutX = cx + cutOffsetX * scale;
-            span(graphics, cx - half, Math.min(cx + half, cutX - cutHalf), row, color);
-            span(graphics, Math.max(cx - half, cutX + cutHalf), cx + half, row, color);
-        }
-
-        end(graphics);
-    }
-
     static int withAlpha(int color, float alpha) {
         int a = Math.round((color >>> 24) * Math.clamp(alpha, 0, 1));
         return a << 24 | color & 0xFFFFFF;

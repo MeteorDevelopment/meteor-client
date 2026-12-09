@@ -30,6 +30,11 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class TitleScreenCredits {
     private static final List<Credit> credits = new ArrayList<>();
+    // [Meteor-] start
+    private static final int FORK_AUTHOR_COLOR = 0x89CFF0;
+    private static final int DEFAULT_TOP = 3;
+    private static final int DEFAULT_RIGHT_MARGIN = 3;
+    // [Meteor-] end
 
     private TitleScreenCredits() {
     }
@@ -112,9 +117,9 @@ public class TitleScreenCredits {
     private static void addForkCredit() {
         Credit credit = new Credit(null);
 
-        credit.text.append(Component.literal("Meteor-").withStyle(style -> style.withColor(MeteorClient.ADDON.color.getPacked())));
-        credit.text.append(Component.literal(" forked by ").withStyle(ChatFormatting.GRAY));
-        credit.text.append(Component.literal("j1mal").withStyle(style -> style.withColor(0x89CFF0)));
+        credit.text.append(Component.literal("Meteor-").withStyle(style -> style.withColor(FORK_AUTHOR_COLOR)));
+        credit.text.append(Component.literal(" by ").withStyle(ChatFormatting.GRAY));
+        credit.text.append(Component.literal("j1mal").withStyle(style -> style.withColor(FORK_AUTHOR_COLOR)));
         credit.text.append(Component.literal(" & ").withStyle(ChatFormatting.GRAY));
         credit.text.append(Component.literal("Claude").withStyle(style -> style.withColor(0xD97757)));
 
@@ -124,12 +129,18 @@ public class TitleScreenCredits {
     // [Meteor-] end
 
     public static void render(GuiGraphicsExtractor graphics) {
+        // [Meteor-] start
+        render(graphics, DEFAULT_TOP, mc.gui.screen().width - DEFAULT_RIGHT_MARGIN);
+    }
+
+    public static void render(GuiGraphicsExtractor graphics, int top, int right) {
+        // [Meteor-] end
         if (credits.isEmpty()) init();
 
-        int y = 3;
+        int y = top;
         for (Credit credit : credits) {
             synchronized (credit.text) {
-                int x = mc.gui.screen().width - 3 - mc.font.width(credit.text);
+                int x = right - mc.font.width(credit.text);
 
                 graphics.text(mc.font, credit.text, x, y, -1);
             }
@@ -139,14 +150,20 @@ public class TitleScreenCredits {
     }
 
     public static boolean onClicked(double mouseX, double mouseY) {
-        int y = 3;
+        // [Meteor-] start
+        return onClicked(mouseX, mouseY, DEFAULT_TOP, mc.gui.screen().width - DEFAULT_RIGHT_MARGIN);
+    }
+
+    public static boolean onClicked(double mouseX, double mouseY, int top, int right) {
+        // [Meteor-] end
+        int y = top;
         for (Credit credit : credits) {
             int width;
             synchronized (credit.text) {
                 width = mc.font.width(credit.text);
             }
 
-            int x = mc.gui.screen().width - 3 - width;
+            int x = right - width;
 
             if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + mc.font.lineHeight + 2) {
                 // [Meteor-] start

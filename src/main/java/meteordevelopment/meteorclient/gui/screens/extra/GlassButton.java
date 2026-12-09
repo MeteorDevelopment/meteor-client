@@ -70,28 +70,6 @@ class GlassButton extends AbstractButton {
 
     /** Dock icons, drawn within a 12x12 box around the given center. */
     enum Icon {
-        Singleplayer {
-            @Override
-            void render(GuiGraphicsExtractor graphics, float x, float y, int color) {
-                person(graphics, x, y, color);
-            }
-        },
-        Multiplayer {
-            @Override
-            void render(GuiGraphicsExtractor graphics, float x, float y, int color) {
-                person(graphics, x - 4, y, color);
-                person(graphics, x + 4, y, color);
-            }
-        },
-        Accounts {
-            @Override
-            void render(GuiGraphicsExtractor graphics, float x, float y, int color) {
-                GlassShapes.roundedBorder(graphics, x - 6, y - 4.5f, 12, 9, 2, 1, color);
-                GlassShapes.circle(graphics, x - 2.5f, y, 1.5f, color);
-                GlassShapes.roundedRect(graphics, x + 0.5f, y - 2, 3.5f, 1, 0.5f, color);
-                GlassShapes.roundedRect(graphics, x + 0.5f, y + 1, 3.5f, 1, 0.5f, color);
-            }
-        },
         ClickGui {
             @Override
             void render(GuiGraphicsExtractor graphics, float x, float y, int color) {
@@ -100,13 +78,6 @@ class GlassButton extends AbstractButton {
                         GlassShapes.roundedRect(graphics, x - 5.5f + column * 6, y - 5.5f + row * 6, 5, 5, 1.5f, color);
                     }
                 }
-            }
-        },
-        Aesthetics {
-            @Override
-            void render(GuiGraphicsExtractor graphics, float x, float y, int color) {
-                GlassShapes.crescent(graphics, x, y, 5.5f, 2.5f, -1.5f, 4.5f, color);
-                GlassShapes.circle(graphics, x + 3.5f, y - 2.5f, 1.25f, color);
             }
         },
         Options {
@@ -121,10 +92,5 @@ class GlassButton extends AbstractButton {
         };
 
         abstract void render(GuiGraphicsExtractor graphics, float x, float y, int color);
-
-        private static void person(GuiGraphicsExtractor graphics, float x, float y, int color) {
-            GlassShapes.circle(graphics, x, y - 2.5f, 2.5f, color);
-            GlassShapes.roundedRect(graphics, x - 3.5f, y + 1, 7, 4.5f, 2.25f, color);
-        }
     }
 }

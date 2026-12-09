@@ -86,7 +86,9 @@ public class Config extends System<Config> {
         .name("window-title-text")
         .description("The text it displays in the window title.")
         .visible(customWindowTitle::get)
-        .defaultValue("Minecraft {mc_version} - {meteor.name} {meteor.version}")
+        // [Meteor-] start
+        .defaultValue("{meteor.name} {meteor.version}")
+        // [Meteor-] end
         .onChanged(_ -> mc.updateTitle())
         .build()
     );
