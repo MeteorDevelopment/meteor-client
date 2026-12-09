@@ -57,6 +57,8 @@ public class ProjectileEntitySimulator {
     private double gravity;
     private float airDrag, waterDrag;
     private boolean isInWater;
+    private Entity owner;
+    private boolean leftOwner;
 
     public record MotionData(
         float power,
@@ -185,7 +187,9 @@ public class ProjectileEntitySimulator {
             velocity.add(vel.x, user.onGround() ? 0.0D : vel.y, vel.z);
         }
 
-        setSimulationData((Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL), data);
+        Projectile projectile = (Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL);
+        projectile.setOwner(user);
+        setSimulationData(projectile, data);
     }
 
     public void setFishingBobber(Entity user, float tickDelta, MotionData data) {
@@ -215,7 +219,9 @@ public class ProjectileEntitySimulator {
         double l = velocity.length();
         velocity.mul(0.6 / l + 0.5, 0.6 / l + 0.5, 0.6 / l + 0.5);
 
-        setSimulationData((Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL), data);
+        Projectile projectile = (Projectile) data.entity().create(mc.level, EntitySpawnReason.NATURAL);
+        projectile.setOwner(user);
+        setSimulationData(projectile, data);
     }
 
 
@@ -268,10 +274,21 @@ public class ProjectileEntitySimulator {
         this.isInWater = simulatingEntity.isInWater();
         this.tickCount = simulatingEntity.tickCount;
         this.pierceLevel = 0;
+
+        // Vanilla projectiles cannot hit their owner until they have left the
+        // owner's bounding box. Keep that rule in simulations as well.
+        this.owner = entity.getOwner();
+        this.leftOwner = owner == null;
     }
 
     public SimulationStep tick() {
         tickCount++;
+
+        if (!leftOwner && owner != null
+            && !owner.getBoundingBox().inflate(0.3).intersects(dimensions.makeBoundingBox(pos.x, pos.y, pos.z))) {
+            leftOwner = true;
+        }
+
         ((IVec3) prevPos3d).meteor$set(pos);
 
         // gravity -> drag -> position
@@ -371,7 +388,8 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
+                entity -> (leftOwner || entity != owner)
+                    && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin(),
                 ClipContext.Block.COLLIDER,
                 false,
@@ -405,7 +423,8 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
+                entity -> (leftOwner || entity != owner)
+                    && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin()
             );
 
