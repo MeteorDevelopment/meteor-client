@@ -11,7 +11,10 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.util.PngInfo;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.BufferUtils;
@@ -23,7 +26,11 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
-public class Texture extends AbstractTexture {
+public class Texture implements TextureHandle, AutoCloseable {
+    protected final GpuTexture texture;
+    protected final GpuTextureView textureView;
+    protected final GpuSampler sampler;
+
     public Texture(int width, int height, GpuFormat format, FilterMode min, FilterMode mag) {
         texture = RenderSystem.getDevice().createTexture("", 15, format, width, height, 1, 1);
         sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, min, mag, false);
@@ -31,12 +38,40 @@ public class Texture extends AbstractTexture {
         textureView = RenderSystem.getDevice().createTextureView(texture);
     }
 
+    public GpuTexture getTexture() {
+        return texture;
+    }
+
+    public GpuTextureView getTextureView() {
+        return textureView;
+    }
+
+    public GpuSampler getSampler() {
+        return sampler;
+    }
+
+    @Override
+    public GpuTextureView textureView() {
+        return textureView;
+    }
+
+    @Override
+    public GpuSampler sampler() {
+        return sampler;
+    }
+
+    @Override
+    public void close() {
+        textureView.close();
+        texture.close();
+    }
+
     public int getWidth() {
-        return getTexture().getWidth(0);
+        return texture.getWidth(0);
     }
 
     public int getHeight() {
-        return getTexture().getHeight(0);
+        return texture.getHeight(0);
     }
 
     public void upload(byte[] bytes) {
@@ -49,7 +84,7 @@ public class Texture extends AbstractTexture {
         buffer.rewind();
         MemoryUtil.memCopy(MemoryUtil.memAddress(buffer), image.getPointer(), buffer.remaining());
 
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image);
+        image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture);
 
         image.close();
     }

@@ -18,7 +18,6 @@ import meteordevelopment.meteorclient.systems.modules.render.Freecam;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.systems.modules.world.HighwayBuilder;
 import net.minecraft.client.Camera;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -113,6 +112,6 @@ public abstract class CameraMixin implements ICamera {
 
     @Override
     public void meteor$setRot(double yaw, double pitch) {
-        setRotation((float) yaw, (float) Mth.clamp(pitch, -90, 90));
+        setRotation((float) yaw, (float) Math.clamp(pitch, -90, 90));
     }
 }

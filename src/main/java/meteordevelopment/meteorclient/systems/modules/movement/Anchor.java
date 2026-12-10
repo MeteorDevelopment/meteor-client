@@ -124,8 +124,8 @@ public class Anchor extends Module {
 
         if (foundHole) {
             controlMovement = true;
-            deltaX = Mth.clamp(holeX - mc.player.getX(), -0.05, 0.05);
-            deltaZ = Mth.clamp(holeZ - mc.player.getZ(), -0.05, 0.05);
+            deltaX = Math.clamp(holeX - mc.player.getX(), -0.05, 0.05);
+            deltaZ = Math.clamp(holeZ - mc.player.getZ(), -0.05, 0.05);
 
             ((IVec3) mc.player.getDeltaMovement()).meteor$set(deltaX, mc.player.getDeltaMovement().y - (pull.get() ? pullSpeed.get() : 0), deltaZ);
         }

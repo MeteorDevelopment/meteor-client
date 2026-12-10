@@ -7,7 +7,6 @@ package meteordevelopment.meteorclient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Xray;
 import meteordevelopment.meteorclient.systems.modules.world.Ambience;
@@ -25,7 +24,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FluidRenderer.class)
@@ -75,30 +74,8 @@ public abstract class FluidRendererMixin {
         return !xray.isBlocked(neighborState.getBlock(), null);
     }
 
-    @Inject(method = "vertex", at = @At("HEAD"), cancellable = true)
-    private void onVertex(VertexConsumer builder, float x, float y, float z, int color, float u, float v, int lightCoords, CallbackInfo ci) {
-        int alpha = ALPHAS.get();
-
-        if (AMBIENT.get()) {
-            Color c = Modules.get().get(Ambience.class).lavaColor.get();
-            vertex(builder, x, y, z, c.r, c.g, c.b, (alpha != -1 ? alpha : c.a), u, v, lightCoords);
-            ci.cancel();
-        } else if (alpha != -1) {
-            int red = ARGB.red(color);
-            int green = ARGB.green(color);
-            int blue = ARGB.blue(color);
-
-            vertex(builder, x, y, z, red, green, blue, alpha, u, v, lightCoords);
-            ci.cancel();
-        }
-    }
-
-    @ModifyArg(
-        method = "tesselate",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/FluidRenderer$Output;getBuilder(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"),
-        index = 0
-    )
-    private ChunkSectionLayer onGetBuilderLayer(ChunkSectionLayer layer) {
+    @ModifyVariable(method = "addFace", at = @At("HEAD"), argsOnly = true)
+    private ChunkSectionLayer modifyLayer(ChunkSectionLayer layer) {
         int alpha = ALPHAS.get();
         if (alpha > 0 && alpha < 255) return ChunkSectionLayer.TRANSLUCENT;
 
@@ -113,8 +90,17 @@ public abstract class FluidRendererMixin {
         return layer;
     }
 
-    @Unique
-    private void vertex(VertexConsumer vertexConsumer, float x, float y, float z, int red, int green, int blue, int alpha, float u, float v, int light) {
-        vertexConsumer.addVertex(x, y, z).setColor(red, green, blue, alpha).setUv(u, v).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
+    @ModifyVariable(method = "addFace", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private int modifyColor(int color) {
+        int alpha = ALPHAS.get();
+
+        if (AMBIENT.get()) {
+            Color c = Modules.get().get(Ambience.class).lavaColor.get();
+            return ARGB.color(alpha != -1 ? alpha : c.a, c.r, c.g, c.b);
+        } else if (alpha != -1) {
+            return ARGB.color(alpha, ARGB.red(color), ARGB.green(color), ARGB.blue(color));
+        }
+
+        return color;
     }
 }

@@ -8,7 +8,7 @@ package meteordevelopment.meteorclient.gui.widgets.containers;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
-import net.minecraft.client.MouseHandler;
+import meteordevelopment.meteorclient.mixin.MouseHandlerAccessor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -57,8 +57,8 @@ public abstract class WContainer extends WWidget {
         for (Cell<?> cell : cells) {
             cell.move(deltaX, deltaY);
 
-            MouseHandler mouse = mc.mouseHandler;
-            cell.widget().mouseMoved(mouse.xpos(), mouse.ypos(), mouse.xpos(), mouse.ypos());
+            MouseHandlerAccessor mouse = (MouseHandlerAccessor) mc.mouseHandler;
+            cell.widget().mouseMoved(mouse.meteor$getX(), mouse.meteor$getY(), mouse.meteor$getX(), mouse.meteor$getY());
         }
     }
 

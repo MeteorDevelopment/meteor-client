@@ -210,7 +210,7 @@ public class ProjectileEntitySimulator {
             pose = Pose.CROUCHING;
         Utils.set(pos, user, tickDelta).sub(i * 0.3, 0, h * 0.3).add(0, user.getEyeHeight(pose), 0);
 
-        velocity.set(-i, Mth.clamp(-(k / j), -5, 5), -h);
+        velocity.set(-i, Math.clamp(-(k / j), -5, 5), -h);
 
         double l = velocity.length();
         velocity.mul(0.6 / l + 0.5, 0.6 / l + 0.5, 0.6 / l + 0.5);

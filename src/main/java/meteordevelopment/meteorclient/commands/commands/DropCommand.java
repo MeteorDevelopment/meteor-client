@@ -12,7 +12,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.network.chat.Component;
@@ -30,7 +30,7 @@ public class DropCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         // Main Hand
         builder.then(literal("hand").executes(_ -> drop(player -> mc.gameMode.dropItem(player, true))));
 
@@ -69,7 +69,7 @@ public class DropCommand extends Command {
         })));
 
         // Specific item
-        builder.then(argument("item", ItemArgument.item(REGISTRY_ACCESS))
+        builder.then(argument("item", ItemArgument.item())
             .executes(context -> drop(player -> dropItem(player, context, Integer.MAX_VALUE)))
             .then(argument("amount", IntegerArgumentType.integer(1))
                 .executes(context -> drop(player -> {
@@ -79,7 +79,7 @@ public class DropCommand extends Command {
         );
     }
 
-    private void dropItem(LocalPlayer player, CommandContext<ClientSuggestionProvider> context, int amount) throws CommandSyntaxException {
+    private void dropItem(LocalPlayer player, CommandContext<SuggestionContext> context, int amount) throws CommandSyntaxException {
         ItemStack stack = ItemArgument.getItem(context, "item").createItemStack(1);
         if (stack.getItem() == Items.AIR) throw NO_SUCH_ITEM.create();
 

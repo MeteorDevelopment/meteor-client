@@ -10,12 +10,14 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.commands.commands.*;
 import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
+import meteordevelopment.meteorclient.mixin.SuggestionBoxAccessor;
 import meteordevelopment.meteorclient.pathing.PathManagers;
 import meteordevelopment.meteorclient.utils.PostInit;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,7 +27,8 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class Commands {
     public static final List<Command> COMMANDS = new ArrayList<>();
-    public static CommandDispatcher<ClientSuggestionProvider> DISPATCHER = new CommandDispatcher<>();
+    public static CommandDispatcher<SuggestionContext> DISPATCHER = new CommandDispatcher<>();
+    public static SuggestionBox SUGGESTION_BOX = SuggestionBoxAccessor.meteor$create(DISPATCHER);
 
     @PostInit(dependencies = PathManagers.class)
     public static void init() {
@@ -80,7 +83,7 @@ public class Commands {
     }
 
     public static void dispatch(String message) throws CommandSyntaxException {
-        DISPATCHER.execute(message, mc.getConnection().getSuggestionsProvider());
+        DISPATCHER.execute(SUGGESTION_BOX.parse(message, mc.getConnection().getSuggestionsProvider()).parseResults());
     }
 
     public static Command get(String name) {
@@ -113,9 +116,10 @@ public class Commands {
     @EventHandler
     private static void onJoin(GameJoinedEvent event) {
         ClientPacketListener networkHandler = mc.getConnection();
-        Command.REGISTRY_ACCESS = CommandBuildContext.simple(networkHandler.registryAccess(), networkHandler.enabledFeatures());
+        Command.REGISTRY_ACCESS = CommandBuildContext.simple(networkHandler.enabledFeatures());
 
         DISPATCHER = new CommandDispatcher<>();
+        SUGGESTION_BOX = SuggestionBoxAccessor.meteor$create(DISPATCHER);
         for (Command command : COMMANDS) {
             command.registerTo(DISPATCHER);
         }

@@ -69,7 +69,7 @@ public abstract class SodiumDefaultFluidRendererMixin {
         if (original || !forceXrayFluidSides || facing.getAxis().isVertical()) return original;
         if (!xray.isBlocked(otherState.getBlock(), null)) return false;
 
-        return !otherState.getFluidState().getType().isSame(fluid.getType());
+        return otherState.getFluidState().getType() != fluid.getType();
     }
 
     @Dynamic("Backported Sodium 0.9.2 support")
@@ -79,7 +79,7 @@ public abstract class SodiumDefaultFluidRendererMixin {
         if (original || !forceXrayFluidSides || facing.getAxis().isVertical()) return original;
         if (!xray.isBlocked(neighborBlockState.getBlock(), null)) return false;
 
-        return !neighborBlockState.getFluidState().getType().isSame(ownBlockState.getFluidState().getType());
+        return neighborBlockState.getFluidState().getType() != ownBlockState.getFluidState().getType();
     }
 
     @Group(name = "isFluidSideExposed", min = 1)

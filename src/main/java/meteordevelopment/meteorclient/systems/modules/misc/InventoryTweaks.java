@@ -321,10 +321,10 @@ public class InventoryTweaks extends Module {
             else InvUtils.click().slot(empty.slot());
         }
 
-        Slot focusedSlot = ((AbstractContainerScreenAccessor) screen).meteor$getHoveredSlot();
-        if (focusedSlot == null) return false;
+        var hoveredSlot = ((AbstractContainerScreenAccessor) screen).meteor$getHoveredSlot();
+        if (hoveredSlot == null) return false;
 
-        sorter = new InventorySorter(screen, focusedSlot);
+        sorter = new InventorySorter(screen, hoveredSlot.slot());
         return true;
     }
 
