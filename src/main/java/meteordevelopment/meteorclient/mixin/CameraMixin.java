@@ -42,7 +42,7 @@ public abstract class CameraMixin implements ICamera {
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
 
-    @Inject(method = "getFluidInCamera", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "calculateFogType", at = @At("HEAD"), cancellable = true)
     private void getSubmergedFluidState(CallbackInfoReturnable<FogType> cir) {
         if (Modules.get().get(NoRender.class).noLiquidOverlay()) cir.setReturnValue(FogType.NONE);
     }

@@ -5,17 +5,19 @@
 
 package meteordevelopment.meteorclient.mixin;
 
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.tags.TagKey;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
+import java.util.List;
+
 @Mixin(LivingEntity.class)
 public interface LivingEntityAccessor {
     @Invoker("jumpInLiquid")
-    void meteor$swimUpwards(TagKey<Fluid> fluid);
+    void meteor$swimUpwards(List<Holder<Fluid>> fluids);
 
     @Accessor("jumping")
     boolean meteor$isJumping();

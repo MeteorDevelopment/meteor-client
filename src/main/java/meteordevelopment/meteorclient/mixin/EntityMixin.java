@@ -77,7 +77,10 @@ public abstract class EntityMixin implements IEntity {
         }
     }
 
-    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isUnderWater()Z"))
+    @ModifyExpressionValue(method = "updateSwimming", at = {
+        @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"),
+        @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isInSwimmableLiquid()Z")
+    })
     private boolean isSubmergedInWater(boolean submerged) {
         if ((Object) this != mc.player) return submerged;
 
