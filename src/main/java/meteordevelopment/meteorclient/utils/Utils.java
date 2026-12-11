@@ -41,6 +41,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.CommonColors;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.effect.MobEffect;
@@ -313,7 +314,7 @@ public class Utils {
                 DyeColor dye = shulkerBlock.getColor();
                 if (dye == null) return WHITE;
 
-                final int color = dye.getTextureDiffuseColor();
+                final int color = CommonColors.TEXTURE_TINT_COLORS.pick(dye);
                 return new Color((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, 255);
             }
         }

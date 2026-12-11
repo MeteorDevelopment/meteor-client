@@ -14,10 +14,10 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
-import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.commands.arguments.coordinates.WorldCoordinate;
+import net.minecraft.commands.arguments.coordinates.WorldCoordinates;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -115,18 +115,18 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        if (!(context.getSource() instanceof SharedSuggestionProvider sharedSuggestionProvider)) {
+        if (!(context.getSource() instanceof SuggestionContext suggestionContext)) {
             return Suggestions.empty();
         } else {
             String string = builder.getRemaining();
-            Collection<SharedSuggestionProvider.TextCoordinates> collection;
+            Collection<SuggestionContext.TextCoordinates> collection;
             if (!string.isEmpty() && string.charAt(0) == '^') {
-                collection = Collections.singleton(SharedSuggestionProvider.TextCoordinates.DEFAULT_LOCAL);
+                collection = Collections.singleton(SuggestionContext.TextCoordinates.DEFAULT_LOCAL);
             } else {
-                collection = sharedSuggestionProvider.getRelevantCoordinates();
+                collection = suggestionContext.relevantCoordinates();
             }
 
-            return SharedSuggestionProvider.suggestCoordinates(string, collection, builder, Commands.createValidator(this::parse));
+            return SuggestionContext.suggestCoordinates(string, collection, builder, Commands.createValidator(this::parse));
         }
     }
 
@@ -212,7 +212,7 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
                 }
             }
             reader.setCursor(cursor);
-            throw Vec3Argument.ERROR_NOT_COMPLETE.createWithContext(reader);
+            throw WorldCoordinates.ERROR_NOT_COMPLETE_3D.createWithContext(reader);
         }
 
         public static DefaultPosArgument parse(StringReader reader, boolean centerIntegers) throws CommandSyntaxException {
@@ -228,7 +228,7 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
                 }
             }
             reader.setCursor(cursor);
-            throw Vec3Argument.ERROR_NOT_COMPLETE.createWithContext(reader);
+            throw WorldCoordinates.ERROR_NOT_COMPLETE_3D.createWithContext(reader);
         }
 
         public static DefaultPosArgument absolute(double x, double y, double z) {
@@ -306,13 +306,13 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
             double d = readCoordinate(reader, cursor);
             if (!reader.canRead() || reader.peek() != ' ') {
                 reader.setCursor(cursor);
-                throw Vec3Argument.ERROR_NOT_COMPLETE.createWithContext(reader);
+                throw WorldCoordinates.ERROR_NOT_COMPLETE_3D.createWithContext(reader);
             }
             reader.skip();
             double e = readCoordinate(reader, cursor);
             if (!reader.canRead() || reader.peek() != ' ') {
                 reader.setCursor(cursor);
-                throw Vec3Argument.ERROR_NOT_COMPLETE.createWithContext(reader);
+                throw WorldCoordinates.ERROR_NOT_COMPLETE_3D.createWithContext(reader);
             }
             reader.skip();
             double f = readCoordinate(reader, cursor);
@@ -325,7 +325,7 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
             }
             if (reader.peek() != '^') {
                 reader.setCursor(startingCursorPos);
-                throw Vec3Argument.ERROR_MIXED_TYPE.createWithContext(reader);
+                throw WorldCoordinates.ERROR_MIXED_TYPE.createWithContext(reader);
             }
             reader.skip();
             return reader.canRead() && reader.peek() != ' ' ? reader.readDouble() : 0.0;

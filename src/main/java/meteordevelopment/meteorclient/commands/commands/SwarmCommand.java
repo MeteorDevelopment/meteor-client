@@ -25,7 +25,7 @@ import meteordevelopment.meteorclient.systems.modules.world.InfinityMiner;
 import meteordevelopment.meteorclient.utils.misc.text.MeteorClickEvent;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.commands.arguments.blocks.BlockStateArgument;
 import net.minecraft.core.BlockPos;
@@ -47,7 +47,7 @@ public class SwarmCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.then(literal("disconnect").executes(_ -> {
             Swarm swarm = Modules.get().get(Swarm.class);
             if (swarm.isActive()) {
@@ -194,7 +194,7 @@ public class SwarmCommand extends Command {
                 }
                 return SINGLE_SUCCESS;
             })
-            .then(argument("target", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+            .then(argument("target", BlockStateArgument.block()).executes(context -> {
                     Swarm swarm = Modules.get().get(Swarm.class);
                     if (swarm.isActive()) {
                         if (swarm.isHost()) {
@@ -208,7 +208,7 @@ public class SwarmCommand extends Command {
                     }
                     return SINGLE_SUCCESS;
                 })
-                .then(argument("repair", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+                .then(argument("repair", BlockStateArgument.block()).executes(context -> {
                     Swarm swarm = Modules.get().get(Swarm.class);
                     if (swarm.isActive()) {
                         if (swarm.isHost()) {
@@ -251,7 +251,7 @@ public class SwarmCommand extends Command {
             }))));
 
         builder.then(literal("mine")
-            .then(argument("block", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+            .then(argument("block", BlockStateArgument.block()).executes(context -> {
                 Swarm swarm = Modules.get().get(Swarm.class);
                 if (swarm.isActive()) {
                     if (swarm.isHost()) {

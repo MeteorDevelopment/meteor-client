@@ -42,7 +42,7 @@ public abstract class FirstPersonHandsAndItemsMixin {
         return original || Modules.get().get(HandView.class).skipSwapping();
     }
 
-    @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F", ordinal = 2), index = 0)
+    @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", ordinal = 2), index = 0)
     private float modifyEquipProgressMainhand(float value, @Local(argsOnly = true, name = "player") LocalPlayer player) {
         HandView handView = Modules.get().get(HandView.class);
         if (handView.swordSlash() && mc.player.getMainHandItem().is(ItemTags.SWORDS)) return value;
@@ -53,7 +53,7 @@ public abstract class FirstPersonHandsAndItemsMixin {
         return (shouldInstantlyReplaceVisibleItem(mainHandItem, player.getMainHandItem(), player) ? modified : 0) - mainHandHeight;
     }
 
-    @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F", ordinal = 3), index = 0)
+    @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", ordinal = 3), index = 0)
     private float modifyEquipProgressOffhand(float value, @Local(argsOnly = true, name = "player") LocalPlayer player) {
         return (shouldInstantlyReplaceVisibleItem(offHandItem, player.getOffhandItem(), player) ? 1 : 0) - offHandHeight;
     }

@@ -20,8 +20,8 @@ import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.world.Dimension;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.apache.commons.lang3.Strings;
@@ -42,7 +42,7 @@ public class Waypoints extends System<Waypoints> implements Iterable<Waypoint> {
 
     public static final String[] BUILTIN_ICONS = {"square", "circle", "triangle", "star", "diamond", "skull"};
 
-    public final Map<String, AbstractTexture> icons = new ConcurrentHashMap<>();
+    public final Map<String, TextureHandle> icons = new ConcurrentHashMap<>();
 
     private final List<Waypoint> waypoints = new CopyOnWriteArrayList<>();
 
@@ -69,9 +69,10 @@ public class Waypoints extends System<Waypoints> implements Iterable<Waypoint> {
 
         for (File file : files) {
             if (file.getName().endsWith(PNG)) {
-                try (FileInputStream inputStream = new FileInputStream(file)) {
+                try (FileInputStream inputStream = new FileInputStream(file);
+                     NativeImage image = NativeImage.read(inputStream)) {
                     String name = Strings.CS.removeEnd(file.getName(), PNG);
-                    AbstractTexture texture = new DynamicTexture(() -> name, NativeImage.read(inputStream));
+                    TextureHandle texture = TextureResources.from2dImage(() -> name, image);
                     icons.put(name, texture);
                 } catch (Exception e) {
                     MeteorClient.LOG.error("Failed to read a waypoint icon", e);

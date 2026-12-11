@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.PlayerArgumentType;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 public class InventoryCommand extends Command {
     public InventoryCommand() {
@@ -18,7 +18,7 @@ public class InventoryCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.then(argument("player", PlayerArgumentType.create()).executes(context -> {
             Utils.screenToOpen = new InventoryScreen(PlayerArgumentType.get(context));
             return SINGLE_SUCCESS;

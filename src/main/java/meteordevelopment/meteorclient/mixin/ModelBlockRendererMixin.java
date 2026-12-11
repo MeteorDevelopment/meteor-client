@@ -52,7 +52,8 @@ public abstract class ModelBlockRendererMixin {
         int alpha = ALPHAS.get();
 
         if (alpha != -1) {
-            quadInstance.multiplyColor(ARGB.color(alpha, 255, 255, 255));
+            int color = quadInstance.getColor();
+            quadInstance.setColor((color & 0x00FFFFFF) | ((alpha & 0xFF) << 24));
         }
     }
 

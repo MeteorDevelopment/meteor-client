@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.events.entity.EntityMoveEvent;
 import meteordevelopment.meteorclient.events.entity.player.JumpVelocityMultiplierEvent;
 import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.mixininterface.ICamera;
+import meteordevelopment.meteorclient.mixininterface.IEntity;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.combat.Hitboxes;
 import meteordevelopment.meteorclient.systems.modules.movement.*;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -42,7 +44,20 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 @Mixin(Entity.class)
-public abstract class EntityMixin {
+public abstract class EntityMixin implements IEntity {
+    @Unique
+    private boolean meteor$forcedInWater;
+
+    @Override
+    public void meteor$setInWater(boolean inWater) {
+        meteor$forcedInWater = inWater;
+    }
+
+    @ModifyReturnValue(method = "isInWater", at = @At("RETURN"))
+    private boolean onIsInWater(boolean original) {
+        return original || meteor$forcedInWater;
+    }
+
     @Inject(method = {"isInWater", "isInLava"}, at = @At("HEAD"), cancellable = true)
     private void onIsInFluid(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this != mc.player) return;
@@ -62,7 +77,10 @@ public abstract class EntityMixin {
         }
     }
 
-    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isUnderWater()Z"))
+    @ModifyExpressionValue(method = "updateSwimming", at = {
+        @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"),
+        @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isInSwimmableLiquid()Z")
+    })
     private boolean isSubmergedInWater(boolean submerged) {
         if ((Object) this != mc.player) return submerged;
 

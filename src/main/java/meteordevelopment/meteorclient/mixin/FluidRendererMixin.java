@@ -25,7 +25,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FluidRenderer.class)
@@ -91,26 +90,6 @@ public abstract class FluidRendererMixin {
             vertex(builder, x, y, z, red, green, blue, alpha, u, v, lightCoords);
             ci.cancel();
         }
-    }
-
-    @ModifyArg(
-        method = "tesselate",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/FluidRenderer$Output;getBuilder(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"),
-        index = 0
-    )
-    private ChunkSectionLayer onGetBuilderLayer(ChunkSectionLayer layer) {
-        int alpha = ALPHAS.get();
-        if (alpha > 0 && alpha < 255) return ChunkSectionLayer.TRANSLUCENT;
-
-        if (AMBIENT.get()) {
-            Ambience ambience = Modules.get().get(Ambience.class);
-            int a = ambience.lavaColor.get().a;
-            if (ambience.isActive() && ambience.customLavaColor.get() && a > 0 && a < 255) {
-                return ChunkSectionLayer.TRANSLUCENT;
-            }
-        }
-
-        return layer;
     }
 
     @Unique

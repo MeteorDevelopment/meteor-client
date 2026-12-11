@@ -118,7 +118,7 @@ public class EntityUtils {
             if (block != Blocks.COBWEB && block != Blocks.BAMBOO_SAPLING && state.isSolid()) break;
 
             Fluid fluid = state.getFluidState().getType();
-            if (fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER) {
+            if (fluid == Fluids.WATER) {
                 return true;
             }
 

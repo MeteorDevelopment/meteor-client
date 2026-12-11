@@ -1,13 +1,13 @@
 [versions]
 # Fabric (https://fabricmc.net/develop)
 jdk = "25"
-minecraft = "26.3"
-fabric-loader = "0.19.5"
-fabric-api = "0.162.0+26.3"
+minecraft = "26.4"
+fabric-loader = "0.20.1"
+fabric-api = "0.169.3+26.4"
 
 # Plugins
 # Loom (https://github.com/FabricMC/fabric-loom)
-loom = "1.18-SNAPSHOT"
+loom = "1.19-SNAPSHOT"
 # Error Prone Plugin (https://github.com/tbroyer/gradle-errorprone-plugin)
 errorprone-plugin = "5.1.1"
 
@@ -15,13 +15,13 @@ errorprone-plugin = "5.1.1"
 # Baritone (https://github.com/MeteorDevelopment/baritone)
 baritone = "26.1-SNAPSHOT"
 # Sodium (https://github.com/CaffeineMC/sodium-fabric)
-sodium = "mc26.3-0.9.3-fabric"
+sodium = "mc26.4-0.9.4-fabric"
 # Lithium (https://github.com/CaffeineMC/lithium-fabric)
-lithium = "mc26.3-0.26.2-fabric"
+lithium = "mc26.4-0.27.0-fabric"
 # Iris (https://github.com/IrisShaders/Iris)
-iris = "1.11.7+26.3-fabric"
+iris = "1.12.4+26.4-fabric"
 # ModMenu (https://github.com/TerraformersMC/ModMenu)
-modmenu = "21.0.0"
+modmenu = "22.0.0-rc.1"
 # Orbit (https://github.com/MeteorDevelopment/orbit)
 orbit = "0.2.4"
 # Starscript (https://github.com/MeteorDevelopment/starscript)

@@ -57,7 +57,8 @@ public class FakeClientPlayer {
                         null,
                         null,
                         null,
-                        false)
+                        false,
+                        null)
                     ),
                     new ClientLevel.ClientLevelData(Difficulty.NORMAL, false, false),
                     world.dimension(),
@@ -65,8 +66,6 @@ public class FakeClientPlayer {
                     1,
                     1,
                     null,
-                    false,
-                    0,
                     world.getSeaLevel()
                 );
             }

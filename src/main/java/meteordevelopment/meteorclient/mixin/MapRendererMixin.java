@@ -12,7 +12,6 @@ import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import net.minecraft.client.renderer.MapRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.MapRenderState;
-import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,12 +22,12 @@ import java.util.List;
 
 @Mixin(MapRenderer.class)
 public abstract class MapRendererMixin {
-    @ModifyExpressionValue(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/MapRenderState;decorations:Ljava/util/List;", opcode = Opcodes.GETFIELD))
-    private List<MapDecoration> getIconsProxy(List<MapDecoration> original) {
+    @ModifyExpressionValue(method = "submit", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/MapRenderState;decorations:Ljava/util/List;", opcode = Opcodes.GETFIELD))
+    private List<MapRenderState.MapDecorationRenderState> getIconsProxy(List<MapRenderState.MapDecorationRenderState> original) {
         return (Modules.get().get(NoRender.class).noMapMarkers()) ? List.of() : original;
     }
 
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "submit", at = @At("HEAD"), cancellable = true)
     private void onDraw(MapRenderState mapRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, boolean showOnlyFrame, int lightCoords, CallbackInfo ci) {
         if (Modules.get().get(NoRender.class).noMapContents()) ci.cancel();
     }
