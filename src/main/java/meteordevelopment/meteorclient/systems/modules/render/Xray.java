@@ -152,7 +152,7 @@ public class Xray extends Module {
 
             return alpha;
         } else if (xray.isActive() && !wallHack.isActive() && xray.isBlocked(block, pos)) {
-            return (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) ? 0 : xray.opacity.get();
+            return xray.opacity.get();
         }
 
         return -1;
@@ -168,7 +168,7 @@ public class Xray extends Module {
 
             return xray.isActive() ? xray.opacity.get() : wallHack.opacity.get();
         } else if (xray.isActive() && !wallHack.isActive() && xray.shouldApplyFluidOpacity(state) && xray.isBlocked(fluidBlock, pos)) {
-            return (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) ? 0 : xray.opacity.get();
+            return xray.opacity.get();
         }
 
         return -1;
