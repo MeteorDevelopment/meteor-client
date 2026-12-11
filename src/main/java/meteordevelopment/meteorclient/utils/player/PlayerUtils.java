@@ -106,9 +106,6 @@ public class PlayerUtils {
     public static void centerPlayer() {
         double x = Mth.floor(mc.player.getX()) + 0.5;
         double z = Mth.floor(mc.player.getZ()) + 0.5;
-        // Do not send a position packet here: vanilla sends one later this tick carrying this
-        // centered position, and a second position packet in the same tick is rejected by the
-        // server with "Invalid move player packet received".
         mc.player.setPos(x, mc.player.getY(), z);
     }
 
