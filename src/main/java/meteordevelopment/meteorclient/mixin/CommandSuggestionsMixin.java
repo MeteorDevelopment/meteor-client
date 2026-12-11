@@ -13,7 +13,8 @@ import meteordevelopment.meteorclient.commands.Commands;
 import meteordevelopment.meteorclient.systems.config.Config;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,7 +30,7 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 @Mixin(CommandSuggestions.class)
 public abstract class CommandSuggestionsMixin {
     @Shadow
-    private @Nullable ParseResults<ClientSuggestionProvider> currentParse;
+    private SuggestionBox.@Nullable Result currentParse;
 
     @Shadow
     @Final
@@ -45,7 +46,7 @@ public abstract class CommandSuggestionsMixin {
     private @Nullable CompletableFuture<Suggestions> pendingSuggestions;
 
     @Shadow
-    protected abstract void updateUsageInfo(ParseResults<ClientSuggestionProvider> currentParse, Suggestions suggestions);
+    protected abstract void updateUsageInfo(ParseResults<? extends SuggestionContext> currentParse, Suggestions suggestions);
 
     @Inject(method = "updateCommandInfo",
         at = @At(value = "INVOKE", target = "Lcom/mojang/brigadier/StringReader;canRead()Z", remap = false),
@@ -59,15 +60,15 @@ public abstract class CommandSuggestionsMixin {
             reader.setCursor(reader.getCursor() + length);
 
             if (this.currentParse == null) {
-                this.currentParse = Commands.DISPATCHER.parse(reader, mc.getConnection().getSuggestionsProvider());
+                this.currentParse = Commands.SUGGESTION_BOX.parse(reader, mc.getConnection().getSuggestionsProvider());
             }
 
             int cursor = input.getCursorPosition();
             if (cursor >= length && (this.suggestions == null || !this.keepSuggestions)) {
-                this.pendingSuggestions = Commands.DISPATCHER.getCompletionSuggestions(this.currentParse, cursor);
+                this.pendingSuggestions = this.currentParse.computeSuggestions(cursor);
                 this.pendingSuggestions.thenAccept(suggestionResult -> {
                     if (this.pendingSuggestions.isDone()) {
-                        this.updateUsageInfo(this.currentParse, suggestionResult);
+                        this.updateUsageInfo(this.currentParse.parseResults(), suggestionResult);
                     }
                 });
             }

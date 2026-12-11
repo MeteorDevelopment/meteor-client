@@ -14,7 +14,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.util.Collection;
@@ -67,7 +67,7 @@ public class CommandArgumentType implements ArgumentType<Command> {
             suggestions.add(c.getName());
             suggestions.addAll(c.getAliases());
         }
-        return SharedSuggestionProvider.suggest(suggestions, builder);
+        return SuggestionContext.suggest(suggestions, builder);
     }
 
     @Override

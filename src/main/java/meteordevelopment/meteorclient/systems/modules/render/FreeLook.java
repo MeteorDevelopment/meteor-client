@@ -13,7 +13,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.CameraType;
-import net.minecraft.util.Mth;
 
 public class FreeLook extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -120,8 +119,8 @@ public class FreeLook extends Module {
             }
         }
 
-        mc.player.setXRot(Mth.clamp(mc.player.getXRot(), -90, 90));
-        cameraPitch = Mth.clamp(cameraPitch, -90, 90);
+        mc.player.setXRot(Math.clamp(mc.player.getXRot(), -90, 90));
+        cameraPitch = Math.clamp(cameraPitch, -90, 90);
     }
 
     public enum Mode {

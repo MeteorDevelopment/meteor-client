@@ -26,7 +26,7 @@ public abstract class TitleScreenMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void onExtractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void onExtractRenderState(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         // Minecraft 26.3 renders startup frames before Minecraft.<init> returns.
         // Meteor initializes its systems at constructor TAIL; credits become
         // available on the first frame after that normal initialization completes.

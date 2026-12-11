@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
+import meteordevelopment.meteorclient.mixin.MouseHandlerAccessor;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.sdl.SDLMouse;
@@ -53,8 +54,9 @@ public abstract class WTopBar extends WHorizontalList {
             Screen screen = mc.gui.screen();
 
             if (!(screen instanceof TabScreen tabScreen) || tabScreen.tab != tab) {
-                double mouseX = mc.mouseHandler.xpos();
-                double mouseY = mc.mouseHandler.ypos();
+                MouseHandlerAccessor mouse = (MouseHandlerAccessor) mc.mouseHandler;
+                double mouseX = mouse.meteor$getX();
+                double mouseY = mouse.meteor$getY();
 
                 tab.openScreen(theme);
                 SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) mouseX, (float) mouseY);

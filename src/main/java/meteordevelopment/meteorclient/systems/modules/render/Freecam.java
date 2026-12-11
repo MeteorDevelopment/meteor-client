@@ -462,7 +462,7 @@ public class Freecam extends Module {
         yaw += (float) deltaX;
         pitch += (float) deltaY;
 
-        pitch = Mth.clamp(pitch, -90, 90);
+        pitch = Math.clamp(pitch, -90, 90);
     }
 
     public boolean renderHands() {

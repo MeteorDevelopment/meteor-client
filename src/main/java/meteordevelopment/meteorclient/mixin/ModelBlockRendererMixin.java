@@ -47,12 +47,15 @@ public abstract class ModelBlockRendererMixin {
         else ALPHAS.set(alpha);
     }
 
-    @Inject(method = "putQuadWithTint", at = @At("HEAD"))
+    @Inject(
+        method = "putQuadWithTint",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/BlockQuadOutput;put(FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V")
+    )
     private void putQuadWithTint$xray(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockState state, BlockPos pos, BakedQuad quad, CallbackInfo ci) {
         int alpha = ALPHAS.get();
 
         if (alpha != -1) {
-            quadInstance.multiplyColor(ARGB.color(alpha, 255, 255, 255));
+            quadInstance.setColor(ARGB.color(alpha, quadInstance.getColor()));
         }
     }
 
@@ -93,8 +96,14 @@ public abstract class ModelBlockRendererMixin {
         );
     }
 
+    @ModifyReturnValue(method = "forceOpaque", at = @At("RETURN"))
+    private static boolean forceOpaque$xray(boolean original, boolean cutoutLeaves, BlockState state) {
+        if (!original || Modules.get() == null) return original;
+        return Xray.getAlpha(state, null) == -1;
+    }
+
     @ModifyReturnValue(method = "shouldRenderFace", at = @At("RETURN"))
-    private static boolean shouldRenderFace$xray(boolean original, BlockAndTintGetter level, BlockState state, Direction direction, BlockPos neighborPos) {
+    private boolean shouldRenderFace$xray(boolean original, BlockAndTintGetter level, BlockState state, Direction direction, BlockPos neighborPos) {
         Xray xray = Modules.get().get(Xray.class);
 
         if (xray.isActive()) {

@@ -19,8 +19,10 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.irisshaders.iris.api.v0.IrisApi;
+import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -42,7 +44,7 @@ public class Xray extends Module {
         .defaultValue(ORES)
         .onChanged(_ -> {
             if (isActive()) {
-                mc.levelExtractor.allChanged();
+                reloadWorld();
             }
         })
         .build()
@@ -56,7 +58,7 @@ public class Xray extends Module {
         .sliderMax(255)
         .onChanged(_ -> {
             if (isActive()) {
-                mc.levelExtractor.allChanged();
+                reloadWorld();
             }
         })
         .build()
@@ -68,7 +70,7 @@ public class Xray extends Module {
         .defaultValue(FluidOpacity.Both)
         .onChanged(_ -> {
             if (isActive()) {
-                mc.levelExtractor.allChanged();
+                reloadWorld();
             }
         })
         .build()
@@ -80,7 +82,7 @@ public class Xray extends Module {
         .defaultValue(false)
         .onChanged(_ -> {
             if (isActive()) {
-                mc.levelExtractor.allChanged();
+                reloadWorld();
             }
         })
         .build());
@@ -91,12 +93,40 @@ public class Xray extends Module {
 
     @Override
     public void onActivate() {
-        mc.levelExtractor.allChanged();
+        reloadWorld();
     }
 
     @Override
     public void onDeactivate() {
-        mc.levelExtractor.allChanged();
+        reloadWorld();
+    }
+
+    private void reloadWorld() {
+        if (mc.level == null || MixinPlugin.isSodiumPresent) {
+            mc.levelExtractor.allChanged();
+            return;
+        }
+
+        Camera camera = mc.gameRenderer.mainCamera();
+        SectionPos center;
+        if (camera.isInitialized()) {
+            center = SectionPos.of(camera.position());
+        } else if (mc.player != null) {
+            center = SectionPos.of(mc.player.blockPosition());
+        } else {
+            mc.levelExtractor.allChanged();
+            return;
+        }
+
+        int viewDistance = mc.options.getEffectiveRenderDistance();
+        mc.levelExtractor.setSectionRangeDirty(
+            center.x() - viewDistance,
+            mc.level.getMinSectionY(),
+            center.z() - viewDistance,
+            center.x() + viewDistance,
+            mc.level.getMaxSectionY(),
+            center.z() + viewDistance
+        );
     }
 
     @Override

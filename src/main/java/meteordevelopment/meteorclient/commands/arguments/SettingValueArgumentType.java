@@ -13,7 +13,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.Settings;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NonNull;
 
@@ -68,9 +68,9 @@ public class SettingValueArgumentType implements ArgumentType<String> {
     public static CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder, @NonNull Setting<?> setting) {
         Iterable<Identifier> identifiers = setting.getIdentifierSuggestions();
         if (identifiers != null) {
-            return SharedSuggestionProvider.suggestResource(identifiers, builder);
+            return SuggestionContext.suggestResource(identifiers, builder);
         }
 
-        return SharedSuggestionProvider.suggest(setting.getSuggestions(), builder);
+        return SuggestionContext.suggest(setting.getSuggestions(), builder);
     }
 }

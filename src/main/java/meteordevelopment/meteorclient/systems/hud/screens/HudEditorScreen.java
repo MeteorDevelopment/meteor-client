@@ -20,7 +20,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -295,7 +294,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
     private void renderSplitLines(boolean increment, double delta) {
         if (increment) splitLinesAnimation += delta * 6;
         else splitLinesAnimation -= delta * 6;
-        splitLinesAnimation = Mth.clamp(splitLinesAnimation, 0, 1);
+        splitLinesAnimation = Math.clamp(splitLinesAnimation, 0, 1);
 
         Renderer2D renderer = Renderer2D.COLOR;
         renderer.begin();
@@ -407,8 +406,8 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
             int lastY = y;
 
             int border = Hud.get().border.get();
-            x = Mth.clamp(x + deltaX, border, Utils.getWindowWidth() - width - border);
-            y = Mth.clamp(y + deltaY, border, Utils.getWindowHeight() - height - border);
+            x = Math.clamp(x + deltaX, border, Utils.getWindowWidth() - width - border);
+            y = Math.clamp(y + deltaY, border, Utils.getWindowHeight() - height - border);
 
             for (HudElement element : selection) element.move(x - lastX, y - lastY);
         }

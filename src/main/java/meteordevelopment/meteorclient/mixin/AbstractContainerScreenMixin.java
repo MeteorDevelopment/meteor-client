@@ -5,24 +5,19 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
-import meteordevelopment.meteorclient.systems.modules.render.ItemHighlight;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,16 +33,13 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> extends Screen implements MenuAccess<T> {
     @Shadow
-    protected Slot hoveredSlot;
-
-    @Shadow
     protected int leftPos;
     @Shadow
     protected int topPos;
 
     @Shadow
     @Nullable
-    protected abstract Slot getHoveredSlot(double x, double y);
+    protected abstract SlotWidget getHoveredSlot();
 
     @Shadow
     public abstract @NonNull T getMenu();
@@ -56,7 +48,7 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
     private boolean doubleclick;
 
     @Shadow
-    protected abstract void slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput containerInput);
+    protected abstract void slotClicked(SlotWidget slot, int slotId, int buttonNum, ContainerInput containerInput);
 
     @Shadow
     public abstract void onClose();
@@ -71,14 +63,14 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
 
         if (invTweaks.isActive() && invTweaks.showButtons() && invTweaks.canSteal(getMenu())) {
             addRenderableWidget(
-                new Button.Builder(Component.literal("Steal"), _ -> invTweaks.steal(getMenu()))
+                Button.builder(Component.literal("Steal"), _ -> invTweaks.steal(getMenu()))
                     .pos(leftPos, topPos - 22)
                     .size(40, 20)
                     .build()
             );
 
             addRenderableWidget(
-                new Button.Builder(Component.literal("Dump"), _ -> invTweaks.dump(getMenu()))
+                Button.builder(Component.literal("Dump"), _ -> invTweaks.dump(getMenu()))
                     .pos(leftPos + 42, topPos - 22)
                     .size(40, 20)
                     .build()
@@ -92,18 +84,19 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
         if (event.button() != MOUSE_BUTTON_LEFT || doubleclick || !Modules.get().get(InventoryTweaks.class).mouseDragItemMove())
             return;
 
-        Slot slot = getHoveredSlot(event.x(), event.y());
-        if (slot != null && slot.hasItem() && mc.hasShiftDown())
-            slotClicked(slot, slot.index, event.button(), ContainerInput.QUICK_MOVE);
+        SlotWidget slot = getHoveredSlot();
+        if (slot != null && slot.slot().hasItem() && mc.hasShiftDown())
+            slotClicked(slot, slot.slot().index, event.button(), ContainerInput.QUICK_MOVE);
     }
 
     // Middle click open
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void mouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         BetterTooltips tooltips = Modules.get().get(BetterTooltips.class);
+        SlotWidget hoveredSlot = getHoveredSlot();
 
-        if (tooltips.shouldOpenContents(event) && hoveredSlot != null && !hoveredSlot.getItem().isEmpty() && getMenu().getCarried().isEmpty()) {
-            if (tooltips.openContent(hoveredSlot.getItem())) {
+        if (tooltips.shouldOpenContents(event) && hoveredSlot != null && !hoveredSlot.slot().getItem().isEmpty() && getMenu().getCarried().isEmpty()) {
+            if (tooltips.openContent(hoveredSlot.slot().getItem())) {
                 cir.setReturnValue(true);
             }
         }
@@ -113,27 +106,12 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void keyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         BetterTooltips tooltips = Modules.get().get(BetterTooltips.class);
+        SlotWidget hoveredSlot = getHoveredSlot();
 
-        if (tooltips.shouldOpenContents(event) && hoveredSlot != null && !hoveredSlot.getItem().isEmpty() && getMenu().getCarried().isEmpty()) {
-            if (tooltips.openContent(hoveredSlot.getItem())) {
+        if (tooltips.shouldOpenContents(event) && hoveredSlot != null && !hoveredSlot.slot().getItem().isEmpty() && getMenu().getCarried().isEmpty()) {
+            if (tooltips.openContent(hoveredSlot.slot().getItem())) {
                 cir.setReturnValue(true);
             }
         }
-    }
-
-    // Item Highlight
-    @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void onRenderSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
-        int color = Modules.get().get(ItemHighlight.class).getColor(slot.getItem());
-        if (color != -1) graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-    }
-
-    @ModifyReturnValue(method = "showTooltipWithItemInHand", at = @At("RETURN"))
-    private boolean showTooltipWithItemInHand(boolean original, ItemStack item) {
-        if (item.getTooltipImage().orElse(null) instanceof ClientTooltipComponent component) {
-            return original || component.showTooltipWithItemInHand();
-        }
-
-        return original;
     }
 }

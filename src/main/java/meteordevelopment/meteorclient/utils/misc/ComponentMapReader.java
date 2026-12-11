@@ -15,11 +15,13 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
@@ -46,7 +48,9 @@ public class ComponentMapReader {
     private final DynamicOps<Tag> nbtOps;
 
     public ComponentMapReader(CommandBuildContext commandRegistryAccess) {
-        this.nbtOps = commandRegistryAccess.createSerializationContext(NbtOps.INSTANCE);
+        Minecraft mc = Minecraft.getInstance();
+        var lookup = mc.getConnection() != null ? mc.getConnection().registryAccess() : VanillaRegistries.createWorldLookup();
+        this.nbtOps = lookup.createSerializationContext(NbtOps.INSTANCE);
     }
 
     public DataComponentMap consume(StringReader reader) throws CommandSyntaxException {
@@ -142,7 +146,7 @@ public class ComponentMapReader {
 
         private CompletableFuture<Suggestions> suggestComponentType(SuggestionsBuilder builder) {
             String string = builder.getRemaining().toLowerCase(Locale.ROOT);
-            SharedSuggestionProvider.filterResources(BuiltInRegistries.DATA_COMPONENT_TYPE.entrySet(), string, entry -> entry.getKey().identifier(), entry -> {
+            SuggestionContext.filterResources(BuiltInRegistries.DATA_COMPONENT_TYPE.entrySet(), string, entry -> entry.getKey().identifier(), entry -> {
                 DataComponentType<?> dataComponentType = entry.getValue();
                 if (dataComponentType.codec() != null) {
                     Identifier identifier = entry.getKey().identifier();

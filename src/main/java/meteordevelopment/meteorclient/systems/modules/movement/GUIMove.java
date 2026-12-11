@@ -24,7 +24,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.*;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.CreativeModeTabs;
 
 import static com.mojang.blaze3d.platform.InputConstants.*;
@@ -169,7 +168,7 @@ public class GUIMove extends Module {
                 if (Input.isKeyPressed(KEY_UP)) pitch -= rotationDelta;
                 if (Input.isKeyPressed(KEY_DOWN)) pitch += rotationDelta;
 
-                pitch = Mth.clamp(pitch, -90, 90);
+                pitch = Math.clamp(pitch, -90, 90);
 
                 mc.player.setYRot(yaw);
                 mc.player.setXRot(pitch);
