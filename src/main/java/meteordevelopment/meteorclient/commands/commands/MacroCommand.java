@@ -66,7 +66,7 @@ public class MacroCommand extends Command {
 
                     return SINGLE_SUCCESS;
                 })
-                .then(argument("delay", TimeArgument.time())
+                .then(argument("delay", TimeArgument.time(0))
                     .executes(context -> {
                         Macro macro = MacroArgumentType.get(context);
                         scheduleQueue.add(new ScheduledMacro(IntegerArgumentType.getInteger(context, "delay"), macro));

@@ -28,7 +28,7 @@ public class GiveCommand extends Command {
 
     @Override
     public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
-        builder.then(argument("item", ItemArgument.item(REGISTRY_ACCESS)).executes(context -> {
+        builder.then(argument("item", ItemArgument.item()).executes(context -> {
             if (!mc.player.getAbilities().instabuild) throw NOT_IN_CREATIVE.create();
 
             ItemStack item = ItemArgument.getItem(context, "item").createItemStack(1);

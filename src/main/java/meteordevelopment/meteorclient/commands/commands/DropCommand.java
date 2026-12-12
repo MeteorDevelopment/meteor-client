@@ -69,7 +69,7 @@ public class DropCommand extends Command {
         })));
 
         // Specific item
-        builder.then(argument("item", ItemArgument.item(REGISTRY_ACCESS))
+        builder.then(argument("item", ItemArgument.item())
             .executes(context -> drop(player -> dropItem(player, context, Integer.MAX_VALUE)))
             .then(argument("amount", IntegerArgumentType.integer(1))
                 .executes(context -> drop(player -> {

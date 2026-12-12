@@ -194,7 +194,7 @@ public class SwarmCommand extends Command {
                 }
                 return SINGLE_SUCCESS;
             })
-            .then(argument("target", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+            .then(argument("target", BlockStateArgument.block()).executes(context -> {
                     Swarm swarm = Modules.get().get(Swarm.class);
                     if (swarm.isActive()) {
                         if (swarm.isHost()) {
@@ -208,7 +208,7 @@ public class SwarmCommand extends Command {
                     }
                     return SINGLE_SUCCESS;
                 })
-                .then(argument("repair", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+                .then(argument("repair", BlockStateArgument.block()).executes(context -> {
                     Swarm swarm = Modules.get().get(Swarm.class);
                     if (swarm.isActive()) {
                         if (swarm.isHost()) {
@@ -251,7 +251,7 @@ public class SwarmCommand extends Command {
             }))));
 
         builder.then(literal("mine")
-            .then(argument("block", BlockStateArgument.block(REGISTRY_ACCESS)).executes(context -> {
+            .then(argument("block", BlockStateArgument.block()).executes(context -> {
                 Swarm swarm = Modules.get().get(Swarm.class);
                 if (swarm.isActive()) {
                     if (swarm.isHost()) {
