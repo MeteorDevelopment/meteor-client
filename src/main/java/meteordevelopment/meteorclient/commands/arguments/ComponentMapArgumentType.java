@@ -13,7 +13,6 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.utils.misc.ComponentMapReader;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.component.DataComponentMap;
 
 import java.util.Collection;
@@ -32,7 +31,7 @@ public class ComponentMapArgumentType implements ArgumentType<DataComponentMap> 
         return new ComponentMapArgumentType(commandRegistryAccess);
     }
 
-    public static <S extends SharedSuggestionProvider> DataComponentMap getComponentMap(CommandContext<S> context, String name) {
+    public static <S> DataComponentMap getComponentMap(CommandContext<S> context, String name) {
         return context.getArgument(name, DataComponentMap.class);
     }
 

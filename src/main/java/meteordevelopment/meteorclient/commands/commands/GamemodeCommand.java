@@ -7,7 +7,7 @@ package meteordevelopment.meteorclient.commands.commands;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.world.level.GameType;
 
 public class GamemodeCommand extends Command {
@@ -16,7 +16,7 @@ public class GamemodeCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
         for (GameType gameMode : GameType.values()) {
             builder.then(literal(gameMode.getName()).executes(_ -> {
                 mc.gameMode.setLocalMode(gameMode);

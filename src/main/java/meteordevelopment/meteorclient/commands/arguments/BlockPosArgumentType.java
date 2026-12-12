@@ -18,6 +18,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.commands.arguments.coordinates.WorldCoordinate;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -115,18 +116,18 @@ public class BlockPosArgumentType implements ArgumentType<BlockPosArgumentType.P
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        if (!(context.getSource() instanceof SharedSuggestionProvider sharedSuggestionProvider)) {
+        if (!(context.getSource() instanceof SuggestionContext sharedSuggestionProvider)) {
             return Suggestions.empty();
         } else {
             String string = builder.getRemaining();
-            Collection<SharedSuggestionProvider.TextCoordinates> collection;
+            Collection<SuggestionContext.TextCoordinates> collection;
             if (!string.isEmpty() && string.charAt(0) == '^') {
-                collection = Collections.singleton(SharedSuggestionProvider.TextCoordinates.DEFAULT_LOCAL);
+                collection = Collections.singleton(SuggestionContext.TextCoordinates.DEFAULT_LOCAL);
             } else {
-                collection = sharedSuggestionProvider.getRelevantCoordinates();
+                collection = sharedSuggestionProvider.relevantCoordinates();
             }
 
-            return SharedSuggestionProvider.suggestCoordinates(string, collection, builder, Commands.createValidator(this::parse));
+            return SuggestionContext.suggestCoordinates(string, collection, builder, Commands.createValidator(this::parse));
         }
     }
 
