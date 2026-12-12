@@ -352,28 +352,22 @@ public class MiddleClickExtra extends Module {
     }
 
     private void stopIfUsing(boolean wasCancelled) {
-        if (isUsing) {
-            swapBack(wasCancelled);
-            mc.options.keyUse.setDown(false);
-            isUsing = false;
-        }
+        if (!isUsing) return;
+
+        swapBack(wasCancelled);
+        mc.options.keyUse.setDown(false);
+        isUsing = false;
     }
 
     void swapBack(boolean wasCancelled) {
         if (wasHeld) return;
 
-        if (quickSwap.get()) {
-            InvUtils.quickSwap().fromId(selectedSlot).to(itemSlot);
-        } else {
-            if (!swapBack.get() || wasCancelled) return;
-            InvUtils.swapBack();
-        }
+        if (quickSwap.get()) InvUtils.quickSwap().fromId(selectedSlot).to(itemSlot);
+        else if (swapBack.get() && !wasCancelled) InvUtils.swapBack();
     }
 
     private boolean disabledByCreative() {
-        if (mc.player == null) return false;
-
-        return disableInCreative.get() && mc.player.gameMode() == GameType.CREATIVE;
+        return mc.player != null && disableInCreative.get() && mc.player.gameMode() == GameType.CREATIVE;
     }
 
     private void tickLunge() {
@@ -470,9 +464,9 @@ public class MiddleClickExtra extends Module {
         int fixed = lungeCarrierSlot.get() - 1;
         if (fixed >= 0 && !isSpear(inv.getItem(fixed))) return fixed;
 
-        boolean currentIsSpear = isSpear(inv.getItem(current));
-        if (lungeCarrierMode.get() == CarrierMode.Current && !currentIsSpear) return current;
-        if (!currentIsSpear && inv.getItem(current).isEmpty()) return current;
+        ItemStack currentStack = inv.getItem(current);
+        boolean currentIsSpear = isSpear(currentStack);
+        if (!currentIsSpear && (lungeCarrierMode.get() == CarrierMode.Current || currentStack.isEmpty())) return current;
 
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             if (inv.getItem(slot).isEmpty()) return slot;
@@ -509,10 +503,11 @@ public class MiddleClickExtra extends Module {
     private void refreshSpear(Inventory inv) {
         lungeSpearSlot = -1;
 
+        boolean requireEnchant = lungeRequireEnchant.get();
         int fixed = lungeFixedSpearSlot.get() - 1;
         if (fixed >= 0) {
             ItemStack stack = inv.getItem(fixed);
-            if (isSpear(stack) && (!lungeRequireEnchant.get() || lungeLevel(stack) > 0)) lungeSpearSlot = fixed;
+            if (isSpear(stack) && (!requireEnchant || lungeLevel(stack) > 0)) lungeSpearSlot = fixed;
             return;
         }
 
@@ -521,9 +516,9 @@ public class MiddleClickExtra extends Module {
             ItemStack stack = inv.getItem(slot);
             if (!isSpear(stack)) continue;
 
-            int lvl = lungeLevel(stack);
-            if ((!lungeRequireEnchant.get() || lvl > 0) && lvl > bestLevel) {
-                bestLevel = lvl;
+            int level = lungeLevel(stack);
+            if ((!requireEnchant || level > 0) && level > bestLevel) {
+                bestLevel = level;
                 lungeSpearSlot = slot;
             }
         }
@@ -536,9 +531,9 @@ public class MiddleClickExtra extends Module {
     private static int lungeLevel(ItemStack stack) {
         if (stack.isEmpty()) return 0;
 
-        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-        for (Holder<Enchantment> entry : enchants.keySet()) {
-            if (entry.is(Enchantments.LUNGE)) return enchants.getLevel(entry);
+        ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+        for (Holder<Enchantment> enchantment : enchantments.keySet()) {
+            if (enchantment.is(Enchantments.LUNGE)) return enchantments.getLevel(enchantment);
         }
 
         return 0;
@@ -546,10 +541,14 @@ public class MiddleClickExtra extends Module {
 
     private LungeStatus evaluateLunge() {
         if (lungeSpearSlot < 0) return LungeStatus.NoSpear;
-        if (mc.player.getFoodData().getFoodLevel() < lungeMinHunger.get() && !mc.player.getAbilities().instabuild) return LungeStatus.Hungry;
+
+        Player player = mc.player;
+        if (!player.getAbilities().instabuild && player.getFoodData().getFoodLevel() < lungeMinHunger.get()) return LungeStatus.Hungry;
         if (lungeTicksSince < lungeMinInterval.get()) return LungeStatus.Cooldown;
-        if (lungeWaitForCooldown.get() && mc.player.cannotAttackWithItem(mc.player.getInventory().getItem(lungeSpearSlot), 0)) return LungeStatus.Cooldown;
-        return LungeStatus.Ready;
+
+        return lungeWaitForCooldown.get() && player.cannotAttackWithItem(player.getInventory().getItem(lungeSpearSlot), 0)
+            ? LungeStatus.Cooldown
+            : LungeStatus.Ready;
     }
 
     private boolean performLungeSwap() {
