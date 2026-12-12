@@ -126,11 +126,11 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
 
     @Inject(method = "handleTakeItemEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getEntity(I)Lnet/minecraft/world/entity/Entity;", ordinal = 0))
     private void onHandleTakeItemEntity(ClientboundTakeItemEntityPacket packet, CallbackInfo ci) {
-        Entity itemEntity = minecraft.level.getEntity(packet.getItemId());
-        Entity entity = minecraft.level.getEntity(packet.getPlayerId());
+        Entity itemEntity = minecraft.level.getEntity(packet.itemId());
+        Entity entity = minecraft.level.getEntity(packet.playerId());
 
         if (itemEntity instanceof ItemEntity item && entity == minecraft.player) {
-            MeteorClient.EVENT_BUS.post(PickItemsEvent.get(item.getItem(), packet.getAmount()));
+            MeteorClient.EVENT_BUS.post(PickItemsEvent.get(item.getItem(), packet.amount()));
         }
     }
 
