@@ -13,6 +13,7 @@ import meteordevelopment.meteorclient.commands.arguments.CommandArgumentType;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -24,7 +25,7 @@ public class HelpCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
         builder.then(argument("command", CommandArgumentType.create()).executes(context -> {
             showHelp(CommandArgumentType.get(context));
             return SINGLE_SUCCESS;
@@ -58,7 +59,7 @@ public class HelpCommand extends Command {
         MutableComponent usagesText = Component.literal("");
 
         if (node != null) {
-            Map<CommandNode<ClientSuggestionProvider>, String> usages = Commands.DISPATCHER.getSmartUsage(node, source);
+            Map<CommandNode<CommandSourceStack>, String> usages = Commands.DISPATCHER.getSmartUsage(node, source);
 
             for (String usage : usages.values()) {
                 usagesText.append(Component.literal("\n " + cmd + " ").withStyle(ChatFormatting.GREEN)).append(Component.literal(usage).withStyle(ChatFormatting.GREEN));

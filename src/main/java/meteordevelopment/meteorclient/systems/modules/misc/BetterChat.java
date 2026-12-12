@@ -26,10 +26,10 @@ import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -271,7 +271,7 @@ public class BetterChat extends Module {
             String messageString = message.getString();
             if (antiClearRegex.matcher(messageString).find()) {
                 MutableComponent newMessage = Component.empty();
-                message.visit((style, string) -> {
+                message.visitUnbounded((style, string) -> {
                     Matcher antiClearMatcher = antiClearRegex.matcher(string);
                     newMessage.append(Component.literal(
                         antiClearMatcher.find() ? antiClearMatcher.replaceAll("\n\n") : string
@@ -456,7 +456,7 @@ public class BetterChat extends Module {
         for (CustomHeadEntry entry : CUSTOM_HEAD_ENTRIES) {
             // Check prefix
             if (text.startsWith(entry.prefix(), startOffset)) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, entry.texture(), 0, y, 0, 0, 8, 8, 64, 64, 64, 64, color);
+                graphics.blit(GuiPipeline.TEXTURED, entry.texture(), 0, y, 0, 0, 8, 8, 64, 64, 64, 64, color);
                 return;
             }
         }

@@ -32,7 +32,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.EnchantmentTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -378,7 +377,7 @@ public class Nametags extends Module {
 
     private int getRenderCount() {
         int count = culling.get() ? maxCullCount.get() : entityList.size();
-        count = Mth.clamp(count, 0, entityList.size());
+        count = Math.clamp(count, 0, entityList.size());
 
         return count;
     }

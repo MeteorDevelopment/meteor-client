@@ -14,7 +14,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.systems.macros.Macro;
 import meteordevelopment.meteorclient.systems.macros.Macros;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.util.Collection;
@@ -46,7 +46,7 @@ public class MacroArgumentType implements ArgumentType<Macro> {
 
     @Override
     public CompletableFuture<Suggestions> listSuggestions(CommandContext context, SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggest(Macros.get().getAll().stream().map(macro -> {
+        return SuggestionContext.suggest(Macros.get().getAll().stream().map(macro -> {
             String name = macro.name.get();
             if (name.contains(" ")) {
                 name = "\"" + name.replace("\"", "\\\"") + "\"";

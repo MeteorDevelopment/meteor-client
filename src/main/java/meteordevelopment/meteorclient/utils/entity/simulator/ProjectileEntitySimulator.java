@@ -32,6 +32,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.material.FluidIds;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.*;
 import org.joml.Quaterniond;
@@ -210,7 +211,7 @@ public class ProjectileEntitySimulator {
             pose = Pose.CROUCHING;
         Utils.set(pos, user, tickDelta).sub(i * 0.3, 0, h * 0.3).add(0, user.getEyeHeight(pose), 0);
 
-        velocity.set(-i, Mth.clamp(-(k / j), -5, 5), -h);
+        velocity.set(-i, Math.clamp(-(k / j), -5, 5), -h);
 
         double l = velocity.length();
         velocity.mul(0.6 / l + 0.5, 0.6 / l + 0.5, 0.6 / l + 0.5);
@@ -329,7 +330,7 @@ public class ProjectileEntitySimulator {
                 for (int z = minZ; z < maxZ; z++) {
                     blockPos.set(x, y, z);
                     FluidState fluidState = mc.level.getFluidState(blockPos);
-                    if (fluidState.is(FluidTags.WATER)) {
+                    if (fluidState.is(FluidIds.WATER)) {
                         double fluidY = y + fluidState.getHeight(mc.level, blockPos);
                         if (fluidY >= box.minY) {
                             isInWater = true;
@@ -419,7 +420,7 @@ public class ProjectileEntitySimulator {
     }
 
     /**
-     * {@link Projectile#hitTargetOrDeflectSelf(HitResult)}
+     * {@link ProjectileD#hitTargetOrDeflectSelf(HitResult)}
      * {@link Projectile#onHit(HitResult)}
      * {@link ProjectileDeflection}
      */
