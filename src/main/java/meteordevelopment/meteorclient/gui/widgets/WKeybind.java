@@ -38,6 +38,10 @@ public class WKeybind extends WHorizontalList {
         refreshLabel();
     }
 
+    public boolean isListening() {
+        return listening;
+    }
+
     public boolean onClear() {
         if (listening) {
             keybind.reset();
