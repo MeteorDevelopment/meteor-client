@@ -1,9 +1,9 @@
 <p align="center">
-<img src="https://meteorclient.com/icon.png" alt="meteor-minus-logo" width="15%"/>
+<img src="https://github.com/j1mal/meteor-minus/blob/master/src/main/resources/assets/meteor-client/icon-minus.png?raw=true" alt="meteor-minus-logo" width="15%"/>
 </p>
 
 <h1 align="center">Meteor Minus - I love wasting Claude Tokens</h1>
-<p align="center">A friendly, cheeky little fork of <a href="https://github.com/MeteorDevelopment/meteor-client">Meteor Client</a> with rejected PRs, removed modules, and small tweaks built in.</p>
+<p align="center">An addon-friendly little fork of <a href="https://github.com/MeteorDevelopment/meteor-client">Meteor Client</a> built for fun with some extra features built-in.</p>
 <div align="center">
     <img src="https://img.shields.io/github/last-commit/j1mal/meteor-minus" alt="GitHub last commit"/>
     <img src="https://img.shields.io/github/v/release/j1mal/meteor-minus?include_prereleases&label=release" alt="GitHub release"/>
@@ -21,7 +21,7 @@
 
 ### Installation
 Drop the compiled `.jar` from [Releases](https://github.com/j1mal/meteor-minus/releases) into your Fabric `mods` folder alongside **Fabric API**.  
-*Keeps the `meteor-client` mod ID intact so standard Meteor addons work alongside it (do not install base Meteor Client at the same time).*
+
 
 ## Contributions
 Pull requests are welcome as long as the guidelines below are met:
