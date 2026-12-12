@@ -36,7 +36,6 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.EntityHitResult;
 
 import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
 
@@ -201,7 +200,7 @@ public class MiddleClickExtra extends Module {
 
     private final Setting<Integer> lungeSwitchTimeout = sgGeneral.add(new IntSetting.Builder()
         .name("lunge-switch-timeout")
-        .description("How long a click stays buffered after switching to the carrier slot.")
+        .description("Buffer in ticks used after switching to the carrier slot.")
         .defaultValue(15)
         .range(1, 60)
         .sliderRange(1, 60)
@@ -242,23 +241,16 @@ public class MiddleClickExtra extends Module {
         resetLunge();
         lungeKeyHeld = false;
         lungeTapped = false;
-        lungeStatus = LungeStatus.Off;
+        lungeRevertSlot = -1;
         lungeTicksSince = 1000;
     }
 
     @Override
     public void onDeactivate() {
         stopIfUsing(false);
-        if (mc.player != null && mc.level != null) {
-            Inventory inv = mc.player.getInventory();
-            completePendingLungeRevert(inv);
-            endLungeSession(inv);
-        }
-
+        if (mc.player != null && mc.level != null) endLungeSession(mc.player.getInventory());
         resetLunge();
-        lungeKeyHeld = false;
-        lungeTapped = false;
-        lungeStatus = LungeStatus.Off;
+        lungeRevertSlot = -1;
     }
 
     @Override
@@ -384,7 +376,6 @@ public class MiddleClickExtra extends Module {
         return disableInCreative.get() && mc.player.gameMode() == GameType.CREATIVE;
     }
 
-
     private void tickLunge() {
         lungeTicksSince++;
         if (lungeFlashTicks > 0) lungeFlashTicks--;
@@ -394,31 +385,31 @@ public class MiddleClickExtra extends Module {
 
         if (mc.player == null || mc.level == null) {
             resetLunge();
-            lungeKeyHeld = false;
-            lungeTapped = false;
             lungeStatus = LungeStatus.Off;
             return;
         }
 
         Inventory inv = mc.player.getInventory();
 
-        // Mode was switched away from Lunge: finish any pending swap before cleaning up.
+        // Mode was switched away from Lunge: clean up and stop
         if (mode.get() != Mode.Lunge) {
-            completePendingLungeRevert(inv);
             endLungeSession(inv);
             lungeKeyHeld = false;
-            lungeTapped = false;
+            lungeRevertSlot = -1;
             lungeStatus = LungeStatus.Off;
             return;
         }
 
         boolean held = lungeKeyHeld && mc.gui.screen() == null;
 
-        tickLungeRevert(inv);
+        if (lungeRevertSlot >= 0 && --lungeRevertTicks <= 0) {
+            lungeSelectSlot(lungeRevertSlot);
+            lungeRevertSlot = -1;
+        }
+
         refreshSpear(inv);
 
         if (mc.player.isSpectator()) {
-            completePendingLungeRevert(inv);
             endLungeSession(inv);
             lungeStatus = LungeStatus.Off;
             return;
@@ -452,7 +443,7 @@ public class MiddleClickExtra extends Module {
             lungeStatus = LungeStatus.Lunged;
         } else {
             if (lungeBuffered > 0) lungeBuffered--;
-            if (!held && lungeBuffered <= 0 && lungeRevertSlot < 0) endLungeSession(inv);
+            if (!held && lungeBuffered <= 0) endLungeSession(inv);
             lungeStatus = lungeFlashTicks > 0 ? LungeStatus.Lunged : now;
         }
     }
@@ -496,36 +487,10 @@ public class MiddleClickExtra extends Module {
         return current;
     }
 
-    private void tickLungeRevert(Inventory inv) {
-        if (lungeRevertSlot < 0) return;
-
-        // Do not overwrite a slot change made by the player during the delay.
-        if (inv.getSelectedSlot() != lungeSpearSlot) {
-            lungeRevertSlot = -1;
-            lungeRevertTicks = 0;
-            return;
-        }
-
-        if (--lungeRevertTicks <= 0) completePendingLungeRevert(inv);
-    }
-
-    private void completePendingLungeRevert(Inventory inv) {
-        if (lungeRevertSlot < 0) return;
-
-        int slot = lungeRevertSlot;
-        boolean stillOnLungeSpear = inv.getSelectedSlot() == lungeSpearSlot;
-
-        lungeRevertSlot = -1;
-        lungeRevertTicks = 0;
-
-        // Only perform the delayed swap if the player has not selected another slot.
-        if (stillOnLungeSpear) lungeSelectSlot(slot);
-    }
-
     private void endLungeSession(Inventory inv) {
-        if (!lungeSession || lungeRevertSlot >= 0) return;
+        if (!lungeSession) return;
 
-        if (lungeMovedToCarrier && lungeReturnToOriginal.get()
+        if (lungeMovedToCarrier && lungeReturnToOriginal.get() && lungeRevertSlot < 0
             && lungeOriginalSlot >= 0 && inv.getSelectedSlot() == lungeCarrier) {
             lungeSelectSlot(lungeOriginalSlot);
         }
@@ -539,8 +504,6 @@ public class MiddleClickExtra extends Module {
         lungeCarrier = -1;
         lungeMovedToCarrier = false;
         lungeBuffered = 0;
-        lungeRevertSlot = -1;
-        lungeRevertTicks = 0;
     }
 
     private void refreshSpear(Inventory inv) {
@@ -583,11 +546,7 @@ public class MiddleClickExtra extends Module {
 
     private LungeStatus evaluateLunge() {
         if (lungeSpearSlot < 0) return LungeStatus.NoSpear;
-        if (mc.player.isInWater() || mc.player.getVehicle() != null || mc.player.isFallFlying()) return LungeStatus.Unavailable;
-
-        // The vanilla Lunge enchantment itself requires at least 7 food points.
-        int requiredFood = Math.max(7, lungeMinHunger.get());
-        if (mc.player.getFoodData().getFoodLevel() < requiredFood && !mc.player.getAbilities().instabuild) return LungeStatus.Hungry;
+        if (mc.player.getFoodData().getFoodLevel() < lungeMinHunger.get() && !mc.player.getAbilities().instabuild) return LungeStatus.Hungry;
         if (lungeTicksSince < lungeMinInterval.get()) return LungeStatus.Cooldown;
         if (lungeWaitForCooldown.get() && mc.player.cannotAttackWithItem(mc.player.getInventory().getItem(lungeSpearSlot), 0)) return LungeStatus.Cooldown;
         return LungeStatus.Ready;
@@ -595,7 +554,7 @@ public class MiddleClickExtra extends Module {
 
     private boolean performLungeSwap() {
         if (mc.gameMode == null || mc.getConnection() == null) return false;
-        if (!(mc.hitResult instanceof EntityHitResult)) return false;
+        if (mc.hitResult == null) return false;
         if (mc.player.isUsingItem() && mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) return false;
         if (lungeRevertSlot >= 0) return false;
 
@@ -661,7 +620,6 @@ public class MiddleClickExtra extends Module {
     public enum LungeStatus {
         Off,
         NoSpear,
-        Unavailable,
         Hungry,
         Cooldown,
         Ready,
