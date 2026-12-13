@@ -5,21 +5,27 @@
 
 package meteordevelopment.meteorclient.mixin.gnetum;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import meteordevelopment.meteorclient.utils.compat.GnetumCompat;
-import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(targets = "me.decce.gnetum.VersionCompatUtil", remap = false)
 public abstract class VersionCompatUtilMixin {
-    @WrapMethod(method = "flush")
-    private static void meteor$wrapFlush(GuiGraphics guiGraphics, Operation<Void> original) {
+    @WrapOperation(
+        method = "flush",
+        at = @At(
+            value = "INVOKE",
+            target = "Lme/decce/gnetum/compat/iris/IrisCompat;runOutsideLevel(Ljava/lang/Runnable;)V"
+        )
+    )
+    private static void meteor$wrapFlush(Runnable runnable, Operation<Void> original) {
         boolean wasFlushing = GnetumCompat.isFlushing();
         GnetumCompat.setFlushing(true);
 
         try {
-            original.call(guiGraphics);
+            original.call(runnable);
         } finally {
             GnetumCompat.setFlushing(wasFlushing);
         }
