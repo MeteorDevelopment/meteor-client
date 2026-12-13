@@ -1,7 +1,7 @@
 {
   "required": false,
   "package": "meteordevelopment.meteorclient.mixin.lithium",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "plugin": "meteordevelopment.meteorclient.MixinPlugin",
   "client": [
     "ChunkAwareBlockCollisionSweeperMixin",
