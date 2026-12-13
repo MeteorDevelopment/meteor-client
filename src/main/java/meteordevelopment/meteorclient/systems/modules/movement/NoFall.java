@@ -250,7 +250,7 @@ public class NoFall extends Module {
 
                 ((IVec3) mc.player.getDeltaMovement()).meteor$setY(preY);
             };
-            if (rotate.get()) Rotations.rotate(mc.player.getYRot(), 90, Integer.MAX_VALUE, place);
+            if (rotate.get()) Rotations.rotateGcd(mc.player.getYRot(), 90, Integer.MAX_VALUE, place);
             else place.run();
         }
     }
@@ -426,10 +426,17 @@ public class NoFall extends Module {
         // Use reachable water before falling again, rather than waiting until after movement.
         boolean useNow = pickup || isWithinPlaceReach(hit.getLocation());
         Vec3 aim = pickup ? Vec3.atCenterOf(hit.getBlockPos()) : hit.getLocation();
-        if (rotate.get()) Rotations.rotate(Rotations.getYaw(aim), Rotations.getPitch(aim),
-            Integer.MAX_VALUE, true, useNow ? null : use);
-        else if (!useNow) pendingBucketUse = use;
-        if (useNow) use.run();
+        if (rotate.get()) {
+            // Preserve the original timing: reachable uses happen immediately; otherwise
+            // the rotation callback performs the use once the requested rotation is sent.
+            Rotations.rotateGcd(Rotations.getYaw(aim), Rotations.getPitch(aim), Integer.MAX_VALUE, true, useNow ? null : use);
+        }
+
+        if (useNow) {
+            use.run();
+        } else if (!rotate.get()) {
+            pendingBucketUse = use;
+        }
     }
 
     private boolean useBucket(FindItemResult item, BlockHitResult hit, PlacedItem placedItem, boolean pickup, Vec3 aim) {
