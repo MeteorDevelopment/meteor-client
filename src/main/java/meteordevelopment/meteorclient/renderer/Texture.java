@@ -5,25 +5,27 @@
 
 package meteordevelopment.meteorclient.renderer;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import com.mojang.renderpearl.api.textures.*;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.util.PngInfo;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
-public class Texture extends AbstractTexture {
+public class Texture implements TextureHandle {
+    private final GpuTexture texture;
+    private final GpuSampler sampler;
+
+    private final GpuTextureView textureView;
+
     public Texture(int width, int height, GpuFormat format, FilterMode min, FilterMode mag) {
         texture = RenderSystem.getDevice().createTexture("", 15, format, width, height, 1, 1);
         sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, min, mag, false);
@@ -31,12 +33,22 @@ public class Texture extends AbstractTexture {
         textureView = RenderSystem.getDevice().createTextureView(texture);
     }
 
+    @Override
+    public @NonNull GpuTextureView textureView() {
+        return textureView;
+    }
+
+    @Override
+    public @NonNull GpuSampler sampler() {
+        return sampler;
+    }
+
     public int getWidth() {
-        return getTexture().getWidth(0);
+        return texture.getWidth(0);
     }
 
     public int getHeight() {
-        return getTexture().getHeight(0);
+        return texture.getHeight(0);
     }
 
     public void upload(byte[] bytes) {
@@ -44,26 +56,13 @@ public class Texture extends AbstractTexture {
     }
 
     public void upload(ByteBuffer buffer) {
-        var image = getImage();
-
         buffer.rewind();
-        MemoryUtil.memCopy(MemoryUtil.memAddress(buffer), image.getPointer(), buffer.remaining());
-
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image);
-
-        image.close();
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, buffer, 0, 0, 0, 0, getWidth(), getHeight());
     }
 
-    private @NonNull NativeImage getImage() {
-        NativeImage.Format imageFormat = switch (texture.getFormat()) {
-            case RGBA8_UNORM -> NativeImage.Format.RGBA;
-            case R8_UNORM -> NativeImage.Format.LUMINANCE;
-            default -> throw new IllegalArgumentException("Unsupported texture format: " + texture.getFormat());
-        };
-
-        // Workaround for writeToTexture(IntBuffer) overload comparing width * height to the size of the int buffer.
-        // And since we are working with pixels which are only one byte in size, the sizes don't match
-        return new NativeImage(imageFormat, getWidth(), getHeight(), false);
+    public void close() {
+        textureView.close();
+        texture.close();
     }
 
     public static Texture readResource(String path, boolean flipY, FilterMode filter) {

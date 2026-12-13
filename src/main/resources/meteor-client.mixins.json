@@ -143,7 +143,6 @@
     "LocalPlayerAccessor",
     "LocalPlayerMixin",
     "MapRendererMixin",
-    "MapTextureManagerAccessor",
     "MinecraftAccessor",
     "MinecraftMixin",
     "MinecraftRenderFrameMixin",

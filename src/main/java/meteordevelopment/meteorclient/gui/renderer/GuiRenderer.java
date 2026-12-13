@@ -21,7 +21,6 @@ import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -118,7 +117,7 @@ public class GuiRenderer {
         rTex.end();
 
         r.render();
-        rTex.render("u_Texture", TEXTURE.getTextureView(), TEXTURE.getSampler());
+        rTex.render("u_Texture", TEXTURE.textureView(), TEXTURE.sampler());
 
         // Normal text
         theme.textRenderer().begin(graphics, theme.scale(1));
@@ -264,7 +263,7 @@ public class GuiRenderer {
             rTex.texQuad(x, y, width, height, rotation, 0, 0, 1, 1, WHITE);
             rTex.end();
 
-            rTex.render(texture.getTextureView(), texture.getSampler());
+            rTex.render(texture.textureView(), texture.sampler());
         });
     }
 

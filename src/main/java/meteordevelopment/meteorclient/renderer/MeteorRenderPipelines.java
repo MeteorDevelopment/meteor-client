@@ -5,6 +5,7 @@
 
 package meteordevelopment.meteorclient.renderer;
 
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.ShaderSource;
@@ -13,8 +14,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -27,7 +28,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 public abstract class MeteorRenderPipelines {
     private static final List<RenderPipeline> PIPELINES = new ArrayList<>();
@@ -255,11 +255,20 @@ public abstract class MeteorRenderPipelines {
             }
         };
 
-        for (RenderPipeline pipeline : PIPELINES) {
-            CompletableFuture<CompiledRenderPipeline.Pending> pendingPipeline = device.compilePipeline(pipeline, shaderSource, MeteorExecutor.executor);
+        List<RenderPassLayout.Subpass> subpasses = List.of(
+            RenderPassLayouts.COLOR_ONLY.subpass(0),
+            RenderPassLayouts.COLOR_DEPTH.subpass(0)
+        );
 
-            CompiledRenderPipeline compiled = pendingPipeline.join().finishCompile();
-            cache.insert(pipeline, compiled);
+        try (PipelineBuilder pipelineBuilder = new PipelineBuilder(device)) {
+            for (RenderPipeline pipeline : PIPELINES) {
+                for (RenderPassLayout.Subpass subpass : subpasses) {
+                    CompiledRenderPipeline compiled = pipelineBuilder.compilePipeline(pipeline, subpass, shaderSource).finishCompile();
+                    cache.insert(new PipelineCache.Key(pipeline, subpass), compiled);
+                }
+            }
+        } finally {
+            shaderSource.close();
         }
     }
 
