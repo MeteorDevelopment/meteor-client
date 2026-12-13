@@ -20,7 +20,7 @@ public abstract class VersionCompatUtilMixin {
             target = "Lme/decce/gnetum/compat/iris/IrisCompat;runOutsideLevel(Ljava/lang/Runnable;)V"
         )
     )
-    private static void meteor$wrapFlush(Runnable runnable, Operation<Void> original) {
+    private static void meteor$wrapRunOutsideLevel(Runnable runnable, Operation<Void> original) {
         boolean wasFlushing = GnetumCompat.isFlushing();
         GnetumCompat.setFlushing(true);
 
