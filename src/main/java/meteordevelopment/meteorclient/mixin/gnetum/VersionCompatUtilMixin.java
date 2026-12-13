@@ -21,13 +21,6 @@ public abstract class VersionCompatUtilMixin {
         )
     )
     private static void meteor$wrapRunOutsideLevel(Runnable runnable, Operation<Void> original) {
-        boolean wasFlushing = GnetumCompat.isFlushing();
-        GnetumCompat.setFlushing(true);
-
-        try {
-            original.call(runnable);
-        } finally {
-            GnetumCompat.setFlushing(wasFlushing);
-        }
+        GnetumCompat.runWhileFlushing(() -> original.call(runnable));
     }
 }

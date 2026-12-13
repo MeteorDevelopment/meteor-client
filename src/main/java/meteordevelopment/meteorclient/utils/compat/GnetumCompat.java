@@ -6,16 +6,16 @@
 package meteordevelopment.meteorclient.utils.compat;
 
 public final class GnetumCompat {
-    private static volatile boolean flushing;
+    private static final ScopedValue<Boolean> FLUSHING = ScopedValue.newInstance();
 
     private GnetumCompat() {
     }
 
     public static boolean isFlushing() {
-        return flushing;
+        return FLUSHING.isBound() && FLUSHING.get();
     }
 
-    public static void setFlushing(boolean flushing) {
-        GnetumCompat.flushing = flushing;
+    public static void runWhileFlushing(Runnable action) {
+        ScopedValue.where(FLUSHING, true).run(action);
     }
 }
