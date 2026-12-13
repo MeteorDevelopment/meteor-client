@@ -11,10 +11,12 @@ import meteordevelopment.meteorclient.gui.renderer.GuiDebugRenderer;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.utils.Cell;
+import meteordevelopment.meteorclient.gui.widgets.WKeybind;
 import meteordevelopment.meteorclient.gui.widgets.WRoot;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
+import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -213,6 +215,15 @@ public abstract class WidgetScreen extends Screen {
 
         // Select next text box if TAB was pressed
         if (input.key() == KEY_TAB) {
+            // Keybinds are captured on release, so while one is being entered TAB must not
+            // move focus to a text box: focusing it suppresses the release event, leaving the
+            // keybind widget stuck listening instead of binding TAB.
+            AtomicBoolean listening = new AtomicBoolean(Modules.get().isBinding());
+            loopWidgets(root, wWidget -> {
+                if (wWidget instanceof WKeybind keybind && keybind.isListening()) listening.set(true);
+            });
+            if (listening.get()) return true;
+
             AtomicReference<WTextBox> firstTextBox = new AtomicReference<>(null);
             AtomicBoolean done = new AtomicBoolean(false);
             AtomicBoolean foundFocused = new AtomicBoolean(false);
