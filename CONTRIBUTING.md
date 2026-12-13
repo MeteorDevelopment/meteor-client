@@ -10,6 +10,42 @@ do not meet these requirements may be closed without detailed review.
   regardless of quality.
 - **Small fixes** (typos, obvious bugs) can go straight to a PR.
 
+### Scope
+
+Meteor is a utility client: automation, quality-of-life, and rendering features, plus a stable API that addon developers
+build on.
+It is designed to work on vanilla-like and anarchy servers, but it is not a bypass client.
+
+**In scope**
+
+- Utility, automation, QoL, and render features.
+- Generic implementations of common modules.
+- Core API for the basic interactions modules need (placing, interacting, rotating, inventory actions), so addons don't
+  have to reimplement them.
+- Making an existing interaction behave like vanilla (correct rotations, packet order, timing), including when that
+  fixes it under common anticheat setups.
+
+**Out of scope**
+
+- Modules or settings that target a specific server or anticheat.
+- Features that depend on exploits, private data, or techniques that break with anticheat updates.
+- Specialized PvP modules beyond a generic implementation.
+
+**Anticheat compatibility** Interactions should mimic vanilla as closely as possible.
+If an action is indistinguishable from vanilla, it will pass most anticheats as a side effect.
+We don't add targeted bypasses as they are brittle and costly to maintain.
+When judging a PR, we ask: *does this make an interaction more vanilla-accurate, or does it special-case a specific
+anticheat?*
+The former is in scope, the latter is not.
+Edge cases are decided by maintainers case by case.
+
+**Addons** Out-of-scope features belong in an addon.
+If an addon needs a hook or API that doesn't exist, a PR exposing it in core is welcome.
+
+**Unsure?** Open an issue before writing code.
+PRs outside this scope may be closed with a pointer to this section.
+That reflects project direction, not the quality of the work.
+
 ## Building
 
 ```
