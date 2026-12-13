@@ -226,7 +226,7 @@ public class VeinMiner extends Module {
                 mining = true;
             }
             if (rotate.get())
-                Rotations.rotate(blockPos, 0, this::updateBlockBreakingProgress);
+                Rotations.rotate(Rotations.getYaw(blockPos), Rotations.getPitch(blockPos), 50, this::updateBlockBreakingProgress);
             else updateBlockBreakingProgress();
         }
 

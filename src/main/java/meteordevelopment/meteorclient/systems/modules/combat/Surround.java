@@ -393,7 +393,7 @@ public class Surround extends Module {
 
             for (Entity crystal : mc.level.getEntities((Entity) null, box, entityPredicate)) {
                 if (rotate.get()) {
-                    Rotations.rotate(crystal, 60, () -> {
+                    Rotations.rotate(Rotations.getPitch(crystal), Rotations.getYaw(crystal), () -> {
                         mc.player.connection.send(new ServerboundAttackPacket(crystal.getId()));
                     });
                 } else {

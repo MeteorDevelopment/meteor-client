@@ -26,7 +26,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
@@ -127,7 +126,7 @@ public class BowAimbot extends Module {
                 wasPathing = true;
             }
 
-            Rotations.rotate(0, this::aim, null);
+            aim();
         }
     }
 
@@ -135,9 +134,7 @@ public class BowAimbot extends Module {
         return InvUtils.testInMainHand(Items.BOW, Items.CROSSBOW);
     }
 
-    private Vec2 aim() {
-        if (target == null) return null;
-
+    private void aim() {
         // Velocity based on bow charge.
         float velocity = BowItem.getPowerForTime(mc.player.getTicksUsingItem());
 
@@ -157,9 +154,9 @@ public class BowAimbot extends Module {
 
         // Set player rotation
         if (Float.isNaN(pitch)) {
-            return new Vec2((float) Rotations.getPitch(target), (float) Rotations.getYaw(target));
+            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target));
         } else {
-            return new Vec2(pitch, (float) Rotations.getYaw(target));
+            Rotations.rotate(Rotations.getYaw(new Vec3(pos.x, pos.y, pos.z)), pitch);
         }
     }
 

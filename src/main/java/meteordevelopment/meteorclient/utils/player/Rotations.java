@@ -24,7 +24,6 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.function.Supplier;
 import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -92,22 +91,6 @@ public class Rotations {
         rotate(new Rotation(yaw, pitch, 0, null));
     }
 
-    public static void rotate(Entity entity, int priority, Runnable callback) {
-        rotate(new Rotation(entity, priority, callback));
-    }
-
-    public static void rotate(Vec3 position, int priority, Runnable callback) {
-        rotate(new Rotation(position, priority, callback));
-    }
-
-    public static void rotate(BlockPos blockPos, int priority, Runnable callback) {
-        rotate(new Rotation(Vec3.atCenterOf(blockPos), priority, callback));
-    }
-
-    public static void rotate(int priority, Supplier<Vec2> calculate, Runnable callback) {
-        rotate(new Rotation(priority, calculate, callback));
-    }
-
     // Rotation Execution
 
     private static void setPreRotation() {
@@ -153,11 +136,6 @@ public class Rotations {
     @EventHandler
     private static void onSendMovementPacketsPre(SendMovementPacketsEvent.Pre event) {
         if (rotations.isEmpty()) return;
-
-        // Recalculate yaw and pitch due to entities moving around.
-        if (movementCorrection() == Correction.None) {
-            rotations.forEach(Rotation::recalculate);
-        }
 
         // The first rotation is sent within our normal movement packets.
         Rotation first = rotations.get(0);
@@ -362,37 +340,12 @@ public class Rotations {
         public float yaw, pitch;
         public int priority;
         public Runnable callback;
-        public Supplier<Vec2> calculate;
 
         public Rotation(double yaw, double pitch, int priority, Runnable callback) {
             this.yaw = (float) yaw;
             this.pitch = (float) pitch;
             this.priority = priority;
             this.callback = callback;
-        }
-
-        public Rotation(int priority, Supplier<Vec2> calculate, Runnable callback) {
-            this(0, 0, priority, callback);
-            this.calculate = calculate;
-            recalculate();
-        }
-
-        public Rotation(Vec3 position, int priority, Runnable callback) {
-            this(priority, () -> new Vec2((float) getPitch(position), (float) getYaw(position)), callback);
-        }
-
-        public Rotation(Entity entity, int priority, Runnable callback) {
-            this(priority, () -> new Vec2((float) getPitch(entity), (float) getYaw(entity)), callback);
-        }
-
-        public void recalculate() {
-            if (calculate == null) return;
-
-            Vec2 result = calculate.get();
-            if (result != null) {
-                this.yaw = result.y;
-                this.pitch = result.x;
-            }
         }
 
         public void sendPacket() {
