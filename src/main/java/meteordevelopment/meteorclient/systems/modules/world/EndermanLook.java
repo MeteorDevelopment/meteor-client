@@ -16,10 +16,12 @@ import meteordevelopment.meteorclient.utils.entity.Target;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
 public class EndermanLook extends Module {
@@ -41,28 +43,40 @@ public class EndermanLook extends Module {
     );
 
     public EndermanLook() {
-        super(Categories.World, "enderman-look", "Either looks at all Endermen or prevents you from looking at Endermen.");
+        super(Categories.World, "enderman-look", "Either looks at Endermen or prevents you from looking at Endermen.");
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        // if either are true nothing happens when you look at an enderman
+        // If either are true nothing happens when you look at an enderman
         if (mc.player.getItemBySlot(EquipmentSlot.HEAD).is(ItemTags.GAZE_DISGUISE_EQUIPMENT) || mc.player.getAbilities().instabuild)
             return;
 
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof Enderman enderman) || !enderman.isAlive() || !mc.player.hasLineOfSight(enderman))
+            if (!(entity instanceof Enderman enderman) || !enderman.isAlive())
                 continue;
 
-            switch (lookMode.get()) {
-                case Away -> {
-                    if (enderman.isCreepy() && stun.get())
-                        Rotations.rotate(Rotations.getYaw(enderman), Rotations.getPitch(enderman, Target.Head), -75, null);
-                    else if (angleCheck(enderman)) Rotations.rotate(mc.player.getYRot(), 90, -75, null);
+            // Enderman must be within range to be angered
+            double range = enderman.getAttributeValue(Attributes.FOLLOW_RANGE);
+            if (mc.player.distanceToSqr(enderman) > range * range)
+                continue;
+
+            // Enderman eyes must be visible
+            if (!mc.player.hasLineOfSight(enderman, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, enderman.getEyeY()))
+                continue;
+
+            if (lookMode.get() == Mode.Away) {
+                if (enderman.isCreepy() && stun.get()) {
+                    Rotations.rotate(Rotations.getYaw(enderman), Rotations.getPitch(enderman, Target.Head), -75);
+                    break;
+                } else if (angleCheck(enderman)) {
+                    Rotations.rotate(mc.player.getYRot(), 90, -75);
+                    break;
                 }
-                case At -> {
-                    if (!enderman.isCreepy())
-                        Rotations.rotate(Rotations.getYaw(enderman), Rotations.getPitch(enderman, Target.Head), -75, null);
+            } else if (lookMode.get() == Mode.At) {
+                if (!enderman.isCreepy()) {
+                    Rotations.rotate(Rotations.getYaw(enderman), Rotations.getPitch(enderman, Target.Head), -75);
+                    break;
                 }
             }
         }
