@@ -5,38 +5,17 @@
 
 package meteordevelopment.meteorclient.utils.compat;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-
 public final class GnetumCompat {
-    private static final Field FLUSHING_FIELD = findFlushingField();
+    private static volatile boolean flushing;
 
     private GnetumCompat() {
     }
 
     public static boolean isFlushing() {
-        if (FLUSHING_FIELD == null) return false;
-
-        try {
-            return FLUSHING_FIELD.getBoolean(null);
-        } catch (IllegalAccessException | LinkageError ignored) {
-            return false;
-        }
+        return flushing;
     }
 
-    private static Field findFlushingField() {
-        try {
-            Class<?> gnetumClass = Class.forName(
-                "me.decce.gnetum.Gnetum",
-                false,
-                GnetumCompat.class.getClassLoader()
-            );
-            Field field = gnetumClass.getField("flushing");
-
-            if (field.getType() != boolean.class || !Modifier.isStatic(field.getModifiers())) return null;
-            return field;
-        } catch (ClassNotFoundException | NoSuchFieldException | LinkageError ignored) {
-            return null;
-        }
+    public static void setFlushing(boolean flushing) {
+        GnetumCompat.flushing = flushing;
     }
 }
