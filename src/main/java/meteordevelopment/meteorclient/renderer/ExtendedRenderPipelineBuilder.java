@@ -6,7 +6,6 @@
 package meteordevelopment.meteorclient.renderer;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import meteordevelopment.meteorclient.mixininterface.IRenderPipeline;
 import org.jspecify.annotations.NonNull;
 
@@ -14,7 +13,6 @@ public class ExtendedRenderPipelineBuilder extends RenderPipeline.Builder {
     private boolean lineSmooth;
 
     public ExtendedRenderPipelineBuilder(RenderPipeline.Snippet... snippets) {
-        super();
         for (RenderPipeline.Snippet snippet : snippets) {
             withSnippet(snippet);
         }
