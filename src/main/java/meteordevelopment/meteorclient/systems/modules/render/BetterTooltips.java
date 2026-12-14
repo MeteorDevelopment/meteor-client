@@ -373,7 +373,8 @@ public class BetterTooltips extends Module {
 
                 entity.applyComponentsFromItemStack(event.itemStack);
                 ((Bucketable) entity).loadFromBucketTag(nbtComponent.copyTag());
-                ((EntityAccessor) entity).meteor$setInWater(true);
+                // TODO: 26.4
+                //((EntityAccessor) entity).meteor$setInWater(true);
                 event.tooltipData = new EntityTooltipComponent(entity);
             }
         }

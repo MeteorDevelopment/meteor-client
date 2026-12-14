@@ -22,10 +22,11 @@ import java.util.concurrent.Executor;
 
 @Mixin(PipelineBuilder.class)
 public abstract class PipelineBuilderMixin {
-    @Inject(method = "lambda$compilePipeline$1", at = @At(value = "INVOKE", target = "Ljava/util/concurrent/Executor;execute(Ljava/lang/Runnable;)V"))
+    // TODO: 26.4
+    /*@Inject(method = "lambda$compilePipeline$1", at = @At(value = "INVOKE", target = "Ljava/util/concurrent/Executor;execute(Ljava/lang/Runnable;)V"))
     private static void compilePipeline$lineSmooth(RenderPipeline pipeline, BackendRenderPipeline.Pending backendPendingPipeline, Executor executor, ReferenceArrayList<BackendRenderPipeline.CreateInfo.Shader> shaderCreateInfos, Object2IntOpenHashMap<String> uniformBindings, CallbackInfoReturnable<CompiledRenderPipeline> cir, @Local(name = "backendPipeline") BackendRenderPipeline backendPipeline) {
         if (backendPipeline instanceof IRenderPipeline iPipeline) {
             iPipeline.meteor$setLineSmooth(((IRenderPipeline) pipeline).meteor$getLineSmooth());
         }
-    }
+    }*/
 }

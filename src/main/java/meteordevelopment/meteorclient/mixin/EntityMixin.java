@@ -62,8 +62,9 @@ public abstract class EntityMixin {
         }
     }
 
-    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isUnderWater()Z"))
-    private boolean isSubmergedInWater(boolean submerged) {
+    // targeting isSprinting() because it appears in both branches and is simpler than targeting the in fluid calls individually
+    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isSprinting()Z"))
+    private boolean updateSwimming$sprinting(boolean submerged) {
         if ((Object) this != mc.player) return submerged;
 
         if (Modules.get().get(NoSlow.class).fluidDrag()) return false;
