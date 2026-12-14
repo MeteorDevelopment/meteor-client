@@ -12,8 +12,8 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +27,7 @@ public class GiveCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.then(argument("item", ItemArgument.item()).executes(context -> {
             if (!mc.player.getAbilities().instabuild) throw NOT_IN_CREATIVE.create();
 

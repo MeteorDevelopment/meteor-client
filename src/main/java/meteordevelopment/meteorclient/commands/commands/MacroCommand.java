@@ -13,8 +13,8 @@ import meteordevelopment.meteorclient.commands.arguments.MacroArgumentType;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.macros.Macro;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.TimeArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public class MacroCommand extends Command {
     List<ScheduledMacro> scheduledMacros = new ArrayList<>();
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder
             .then(literal("clear")
                 .executes(_ -> {

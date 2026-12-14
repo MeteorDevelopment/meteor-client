@@ -9,7 +9,7 @@ import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.DirectionArgumentType;
-import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
@@ -19,7 +19,7 @@ public class RotationCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSourceStack> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder
             .then(literal("set")
                 .then(argument("direction", DirectionArgumentType.create())
@@ -37,8 +37,8 @@ public class RotationCommand extends Command {
                     })
                     .then(argument("yaw", FloatArgumentType.floatArg(-180, 180))
                         .executes(context -> {
-                            mc.player.setXRot(context.getArgument("pitch", Float.class));
-                            mc.player.setYRot(context.getArgument("yaw", Float.class));
+                            mc.player.setXRot(context.getArgument("pitch", Float.class).floatValue());
+                            mc.player.setYRot(context.getArgument("yaw", Float.class).floatValue());
 
                             return SINGLE_SUCCESS;
                         })

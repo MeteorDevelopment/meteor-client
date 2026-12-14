@@ -189,6 +189,7 @@
     "SoundEngineMixin",
     "SpawnerRendererMixin",
     "SplashManagerMixin",
+    "SuggestionBoxAccessor",
     "StringDecomposerMixin",
     "StringUtilMixin",
     "SweetBerryBushBlockMixin",
