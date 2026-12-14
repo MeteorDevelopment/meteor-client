@@ -185,6 +185,7 @@
     "SkyRendererMixin",
     "SlimeBlockMixin",
     "SlotMixin",
+    "SlotWidgetMixin",
     "SoundEngineMixin",
     "SpawnerRendererMixin",
     "SplashManagerMixin",

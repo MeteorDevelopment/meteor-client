@@ -31,6 +31,7 @@ public abstract class SlotWidgetMixin extends AbstractWidget {
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
     private void onRenderSlot(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         int color = Modules.get().get(ItemHighlight.class).getColor(slot.getItem());
+        if (color == -1) return;
         int itemX = this.getX() + 1;
         int itemY = this.getY() + 1;
         graphics.fill(itemX, itemY, itemX + 16, itemY + 16, color);
