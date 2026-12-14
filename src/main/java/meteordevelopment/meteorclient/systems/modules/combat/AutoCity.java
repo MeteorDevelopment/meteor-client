@@ -208,7 +208,7 @@ public class AutoCity extends Module {
     }
 
     public void mine(boolean done) {
-        BlockPos blockPos = new BlockPos(targetPos.getX(), targetPos.getY(), targetPos.getZ());
+        BlockPos blockPos = targetPos;
         if (rotate.get()) {
             Rotations.rotate(Rotations.getYaw(blockPos), Rotations.getPitch(blockPos), () -> mineBlock(blockPos, done));
         } else {
