@@ -116,11 +116,13 @@ public class Flamethrower extends Module {
         // Put out nearby fire if the entity gets low enough on health
         if (putOutFire.get() && entity instanceof LivingEntity animal && animal.getHealth() < 2) {
             for (int x = -1; x <= 1; x++) {
-                for (int z = -1; z <= 1; z++) {
-                    BlockPos relativePos = feetPos.offset(x, 0, z);
-                    if (mc.level.getBlockState(relativePos).getBlock() instanceof BaseFireBlock) {
-                        breakBlock(relativePos);
-                        return true;
+                for (int y = -1; y <= 0; y++) {
+                    for (int z = -1; z <= 1; z++) {
+                        BlockPos relativePos = feetPos.offset(x, y, z);
+                        if (mc.level.getBlockState(relativePos).getBlock() instanceof BaseFireBlock) {
+                            breakBlock(relativePos);
+                            return true;
+                        }
                     }
                 }
             }
