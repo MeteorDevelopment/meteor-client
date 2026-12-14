@@ -9,6 +9,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import meteordevelopment.meteorclient.MixinPlugin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Xray;
 import meteordevelopment.meteorclient.systems.modules.world.Ambience;
@@ -26,6 +27,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FluidRenderer.class)
@@ -107,6 +109,22 @@ public abstract class FluidRendererMixin {
         }
 
         return layer;
+    }
+
+    @ModifyArg(
+        method = "addFace",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/FluidRenderer$Output;put(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;III)V"),
+        index = 5
+    )
+    private int meteor$fluidColor(int color) {
+        int alpha = ALPHAS.get();
+        if (AMBIENT.get()) {
+            Color ambientColor = Modules.get().get(Ambience.class).lavaColor.get();
+            return ARGB.color(alpha == -1 ? ambientColor.a : alpha, ambientColor.getPacked());
+        }
+
+        if (alpha == -1) return MixinPlugin.isIndigoPresent ? color : ARGB.color(255, color);
+        return ARGB.color(alpha, color);
     }
 
     @Unique
