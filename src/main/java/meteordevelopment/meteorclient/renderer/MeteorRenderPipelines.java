@@ -232,7 +232,8 @@ public abstract class MeteorRenderPipelines {
         GpuDevice device = RenderSystem.getDevice();
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         final Map<Identifier, ShaderSource.CachedIncludeSource> includes = ShaderManager.listAllIncludes(resources);
-        ShaderSource shaderSource = new ShaderSource() {
+
+        try (ShaderSource shaderSource = new ShaderSource() {
             @Override
             public @Nullable String getShader(@NonNull Identifier id, @NonNull ShaderType type) {
                 var resource = resources.getResource(id).get();
@@ -251,24 +252,19 @@ public abstract class MeteorRenderPipelines {
 
             @Override
             public void close() {
-                includes.values().forEach(ShaderSource.CachedIncludeSource::close);
+                includes.values().forEach(CachedIncludeSource::close);
             }
-        };
-
-        List<RenderPassLayout.Subpass> subpasses = List.of(
-            RenderPassLayouts.COLOR_ONLY.subpass(0),
-            RenderPassLayouts.COLOR_DEPTH.subpass(0)
-        );
-
-        try (PipelineBuilder pipelineBuilder = new PipelineBuilder(device)) {
+        }; PipelineBuilder pipelineBuilder = new PipelineBuilder(device)) {
+            List<RenderPassLayout.Subpass> subpasses = List.of(
+                RenderPassLayouts.COLOR_ONLY.subpass(0),
+                RenderPassLayouts.COLOR_DEPTH.subpass(0)
+            );
             for (RenderPipeline pipeline : PIPELINES) {
                 for (RenderPassLayout.Subpass subpass : subpasses) {
                     CompiledRenderPipeline compiled = pipelineBuilder.compilePipeline(pipeline, subpass, shaderSource).finishCompile();
                     cache.insert(new PipelineCache.Key(pipeline, subpass), compiled);
                 }
             }
-        } finally {
-            shaderSource.close();
         }
     }
 

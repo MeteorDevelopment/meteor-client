@@ -37,8 +37,8 @@ public class RotationCommand extends Command {
                     })
                     .then(argument("yaw", FloatArgumentType.floatArg(-180, 180))
                         .executes(context -> {
-                            mc.player.setXRot(context.getArgument("pitch", Float.class).floatValue());
-                            mc.player.setYRot(context.getArgument("yaw", Float.class).floatValue());
+                            mc.player.setXRot(context.getArgument("pitch", Float.class));
+                            mc.player.setYRot(context.getArgument("yaw", Float.class));
 
                             return SINGLE_SUCCESS;
                         })

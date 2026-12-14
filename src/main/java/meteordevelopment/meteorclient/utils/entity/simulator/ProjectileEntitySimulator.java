@@ -16,7 +16,6 @@ import meteordevelopment.meteorclient.utils.player.Rotations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.breeze.Breeze;
@@ -420,7 +419,7 @@ public class ProjectileEntitySimulator {
     }
 
     /**
-     * {@link ProjectileD#hitTargetOrDeflectSelf(HitResult)}
+     * {@link Projectile#hitTargetOrDeflectSelf(HitResult)}
      * {@link Projectile#onHit(HitResult)}
      * {@link ProjectileDeflection}
      */

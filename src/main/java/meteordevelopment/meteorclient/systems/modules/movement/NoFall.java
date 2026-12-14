@@ -187,10 +187,10 @@ public class NoFall extends Module {
 
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
-        if (event.packet instanceof ClientboundBlockChangedAckPacket packet) {
+        if (event.packet instanceof ClientboundBlockChangedAckPacket(int sequence)) {
             mc.execute(() -> {
                 if (mc.getConnection() != null && event.connection == mc.getConnection().getConnection()) {
-                    acknowledgedSequence = packet.sequence();
+                    acknowledgedSequence = sequence;
                 }
             });
         }

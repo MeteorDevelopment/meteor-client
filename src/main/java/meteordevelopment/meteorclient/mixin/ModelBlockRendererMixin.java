@@ -57,8 +57,8 @@ public abstract class ModelBlockRendererMixin {
     }
 
     @ModifyReturnValue(method = "forceOpaque", at = @At("RETURN"))
-    private static boolean forceOpaque$xray(boolean original, boolean cutoutLeaves, BlockState state) {
-        return !original || Xray.getAlpha(state, null) == -1;
+    private static boolean forceOpaque$xray(boolean original, boolean cutoutLeaves, BlockState blockState) {
+        return !original || Xray.getAlpha(blockState, null) == -1;
     }
 
     @ModifyArg(
