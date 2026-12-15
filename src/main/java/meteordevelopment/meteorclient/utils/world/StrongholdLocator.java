@@ -87,9 +87,12 @@ public final class StrongholdLocator {
 
     private static boolean isInStrongholdRing(double x, double z) {
         long distance = Math.round(Math.hypot(x, z));
-        return distance < 21248
-            ? (distance + 240) % 3072 > 1504
-            : distance < 24336;
+
+        // Rings 1-7 occupy alternating 1,536-block bands separated by 1,536-block gaps.
+        if (distance <= 21248) return (distance + 240) % 3072 > 1504;
+
+        // The eighth ring is separate; the range between rings 7 and 8 is not valid.
+        return distance >= 22784 && distance <= 24320;
     }
 
     public record TrajectoryPrediction(int blockX, int blockZ, long accuracy) {
