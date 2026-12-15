@@ -39,7 +39,7 @@ public class InvUtils {
     }
 
     public static boolean testInMainHand(Predicate<ItemStack> predicate) {
-        return predicate.test(mc.player.getMainHandItem());
+        return mc.player != null && predicate.test(mc.player.getMainHandItem());
     }
 
     public static boolean testInMainHand(Item... items) {
@@ -47,7 +47,7 @@ public class InvUtils {
     }
 
     public static boolean testInOffHand(Predicate<ItemStack> predicate) {
-        return predicate.test(mc.player.getOffhandItem());
+        return mc.player != null && predicate.test(mc.player.getOffhandItem());
     }
 
     public static boolean testInOffHand(Item... items) {
@@ -64,6 +64,7 @@ public class InvUtils {
 
     public static boolean testInHotbar(Predicate<ItemStack> predicate) {
         if (testInHands(predicate)) return true;
+        if (mc.player == null) return false;
 
         for (int i = SlotUtils.HOTBAR_START; i <= SlotUtils.HOTBAR_END; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
@@ -104,17 +105,28 @@ public class InvUtils {
     }
 
     public static FindItemResult find(Predicate<ItemStack> isGood) {
-        if (mc.player == null) return new FindItemResult(0, 0);
-        return find(isGood, 0, mc.player.getInventory().getContainerSize());
+        if (mc.player == null) return new FindItemResult(-1, 0);
+
+        int lastSlot = mc.player.getInventory().getContainerSize() - 1;
+        return find(isGood, 0, lastSlot);
     }
 
+    /**
+     * Searches an inclusive inventory slot range. Bounds are clamped to the
+     * current inventory size so callers cannot accidentally read past the end.
+     */
     public static FindItemResult find(Predicate<ItemStack> isGood, int start, int end) {
-        if (mc.player == null) return new FindItemResult(0, 0);
+        if (mc.player == null) return new FindItemResult(-1, 0);
+
+        var inventory = mc.player.getInventory();
+        int firstSlot = Math.max(0, start);
+        int lastSlot = Math.min(end, inventory.getContainerSize() - 1);
+        if (firstSlot > lastSlot) return new FindItemResult(-1, 0);
 
         int slot = -1, count = 0;
 
-        for (int i = start; i <= end; i++) {
-            ItemStack stack = mc.player.getInventory().getItem(i);
+        for (int i = firstSlot; i <= lastSlot; i++) {
+            ItemStack stack = inventory.getItem(i);
 
             if (isGood.test(stack)) {
                 if (slot == -1) slot = i;
@@ -126,6 +138,8 @@ public class InvUtils {
     }
 
     public static FindItemResult findFastestTool(BlockState state) {
+        if (mc.player == null) return new FindItemResult(-1, 0);
+
         float bestScore = 1;
         int slot = -1;
 
@@ -147,8 +161,16 @@ public class InvUtils {
 
     public static boolean swap(int slot, boolean swapBack) {
         if (slot == SlotUtils.OFFHAND) return true;
-        if (slot < 0 || slot > 8) return false;
-        if (swapBack && previousSlot == -1) previousSlot = mc.player.getInventory().getSelectedSlot();
+        if (slot < 0 || slot > 8 || mc.player == null || mc.gameMode == null) return false;
+
+        int selectedSlot = mc.player.getInventory().getSelectedSlot();
+        if (slot == selectedSlot) {
+            if (swapBack && previousSlot == -1) previousSlot = selectedSlot;
+            else if (!swapBack) previousSlot = -1;
+            return true;
+        }
+
+        if (swapBack && previousSlot == -1) previousSlot = selectedSlot;
         else if (!swapBack) previousSlot = -1;
 
         mc.player.getInventory().setSelectedSlot(slot);
@@ -202,6 +224,8 @@ public class InvUtils {
     }
 
     public static void dropHand() {
+        if (mc.player == null || mc.gameMode == null) return;
+
         if (!mc.player.containerMenu.getCarried().isEmpty())
             mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, 0, ContainerInput.PICKUP, mc.player);
     }

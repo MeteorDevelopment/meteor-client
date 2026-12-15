@@ -154,8 +154,19 @@ public class AutoTool extends Module {
         BlockState blockState = mc.level.getBlockState(event.blockPos);
         if (!BlockUtils.canBreak(event.blockPos, blockState)) return;
 
-        // Check if we should switch to a better tool
+        // Snapshot settings once for this block-break decision.
+        ListMode selectedListMode = listMode.get();
+        List<Item> allowedItems = selectedListMode == ListMode.Whitelist ? whitelist.get() : blacklist.get();
+        boolean requireSilkTouch = silkTouchForEnderChest.get();
+        boolean requireFortune = fortuneForOresCrops.get();
+        EnchantPreference enchantPreference = prefer.get();
+        boolean antiBreakEnabled = antiBreak.get();
+        int breakDurabilityPercent = breakDurability.get();
+
+        // Check if we should switch to a better tool.
         ItemStack currentStack = mc.player.getMainHandItem();
+        int currentSlot = mc.player.getInventory().getSelectedSlot();
+        double currentScore = -1;
 
         double bestScore = -1;
         bestSlot = -1;
@@ -163,10 +174,12 @@ public class AutoTool extends Module {
         for (int i = 0; i < 9; i++) {
             ItemStack itemStack = mc.player.getInventory().getItem(i);
 
-            boolean itemInList = (listMode.get() == ListMode.Whitelist ? whitelist.get() : blacklist.get()).contains(itemStack.getItem());
-            if (!listMode.get().allows(itemInList)) continue;
+            boolean itemInList = allowedItems.contains(itemStack.getItem());
+            if (!selectedListMode.allows(itemInList)) continue;
 
-            double score = getScore(itemStack, blockState, silkTouchForEnderChest.get(), fortuneForOresCrops.get(), prefer.get(), itemStack2 -> !shouldStopUsing(itemStack2));
+            double score = getScore(itemStack, blockState, requireSilkTouch, requireFortune, enchantPreference,
+                itemStack2 -> !shouldStopUsing(itemStack2, antiBreakEnabled, breakDurabilityPercent));
+            if (i == currentSlot) currentScore = score;
             if (score < 0) continue;
 
             if (score > bestScore) {
@@ -175,7 +188,7 @@ public class AutoTool extends Module {
             }
         }
 
-        if ((bestSlot != -1 && (bestScore > getScore(currentStack, blockState, silkTouchForEnderChest.get(), fortuneForOresCrops.get(), prefer.get(), itemStack -> !shouldStopUsing(itemStack))) || shouldStopUsing(currentStack) || !isTool(currentStack))) {
+        if ((bestSlot != -1 && (bestScore > currentScore) || shouldStopUsing(currentStack, antiBreakEnabled, breakDurabilityPercent) || !isTool(currentStack))) {
             ticks = switchDelay.get();
 
             if (ticks == 0) InvUtils.swap(bestSlot, true);
@@ -185,14 +198,14 @@ public class AutoTool extends Module {
         // Anti break
         currentStack = mc.player.getMainHandItem();
 
-        if (shouldStopUsing(currentStack) && isTool(currentStack)) {
+        if (shouldStopUsing(currentStack, antiBreakEnabled, breakDurabilityPercent) && isTool(currentStack)) {
             mc.options.keyAttack.setDown(false);
             event.cancel();
         }
     }
 
-    private boolean shouldStopUsing(ItemStack itemStack) {
-        return antiBreak.get() && (itemStack.getMaxDamage() - itemStack.getDamageValue()) < (itemStack.getMaxDamage() * breakDurability.get() / 100);
+    private boolean shouldStopUsing(ItemStack itemStack, boolean antiBreakEnabled, int breakDurabilityPercent) {
+        return antiBreakEnabled && (itemStack.getMaxDamage() - itemStack.getDamageValue()) < (itemStack.getMaxDamage() * breakDurabilityPercent / 100);
     }
 
     public static double getScore(ItemStack itemStack, BlockState state, boolean silkTouchEnderChest, boolean fortuneOre, EnchantPreference enchantPreference, Predicate<ItemStack> good) {
