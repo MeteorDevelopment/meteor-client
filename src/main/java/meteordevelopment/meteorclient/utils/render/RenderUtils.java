@@ -5,6 +5,8 @@
 
 package meteordevelopment.meteorclient.utils.render;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -24,8 +26,6 @@ import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 
 import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -34,7 +34,7 @@ public class RenderUtils {
     public static final Matrix4f projection = new Matrix4f();
 
     private static final Pool<RenderBlock> renderBlockPool = new Pool<>(RenderBlock::new);
-    private static final Map<Long, RenderBlock> renderBlocks = new LinkedHashMap<>();
+    private static final Long2ObjectOpenHashMap<RenderBlock> renderBlocks = new Long2ObjectOpenHashMap<>();
 
     private static final Matrix4f inverseProjection = new Matrix4f();
     private static final Matrix4f inverseView = new Matrix4f();
