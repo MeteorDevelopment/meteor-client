@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.events.game.ItemStackTooltipEvent;
 import meteordevelopment.meteorclient.events.render.TooltipDataEvent;
 import meteordevelopment.meteorclient.gui.screens.ContainerInventoryScreen;
 import meteordevelopment.meteorclient.mixin.MobBucketItemAccessor;
+import meteordevelopment.meteorclient.mixininterface.IEntity;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -372,8 +373,7 @@ public class BetterTooltips extends Module {
 
                 entity.applyComponentsFromItemStack(event.itemStack);
                 ((Bucketable) entity).loadFromBucketTag(nbtComponent.copyTag());
-                // TODO: 26.4
-                //((EntityAccessor) entity).meteor$setInWater(true);
+                ((IEntity) entity).meteor$setInWater(true);
                 event.tooltipData = new EntityTooltipComponent(entity);
             }
         }

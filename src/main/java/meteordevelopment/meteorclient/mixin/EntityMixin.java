@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.events.entity.EntityMoveEvent;
 import meteordevelopment.meteorclient.events.entity.player.JumpVelocityMultiplierEvent;
 import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.mixininterface.ICamera;
+import meteordevelopment.meteorclient.mixininterface.IEntity;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.combat.Hitboxes;
 import meteordevelopment.meteorclient.systems.modules.movement.*;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -42,9 +44,33 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 @Mixin(Entity.class)
-public abstract class EntityMixin {
-    @Inject(method = {"isInWater", "isInLava"}, at = @At("HEAD"), cancellable = true)
-    private void onIsInFluid(CallbackInfoReturnable<Boolean> cir) {
+public abstract class EntityMixin implements IEntity {
+    @Unique
+    private boolean meteor$inWater;
+
+    @Override
+    public boolean meteor$isInWater() {
+        return meteor$inWater;
+    }
+
+    @Override
+    public void meteor$setInWater(boolean inWater) {
+        meteor$inWater = inWater;
+    }
+
+    @Inject(method = "isInWater", at = @At("HEAD"), cancellable = true)
+    private void onIsInWater(CallbackInfoReturnable<Boolean> cir) {
+        if (meteor$inWater) cir.setReturnValue(true);
+
+        if ((Object) this != mc.player) return;
+
+        Flight flight = Modules.get().get(Flight.class);
+        NoSlow noSlow = Modules.get().get(NoSlow.class);
+        if (flight.isActive() || noSlow.fluidDrag()) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "isInLava", at = @At("HEAD"), cancellable = true)
+    private void onIsInLava(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this != mc.player) return;
 
         Flight flight = Modules.get().get(Flight.class);
