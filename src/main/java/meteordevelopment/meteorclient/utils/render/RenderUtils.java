@@ -153,7 +153,7 @@ public class RenderUtils {
             double x1 = pos.getX(), y1 = pos.getY(), z1 = pos.getZ(),
                 x2 = pos.getX() + 1, y2 = pos.getY() + 1, z2 = pos.getZ() + 1;
 
-            double d = Math.max(0.0, Math.min(1.0, (ticks - event.tickDelta) / (double) duration));
+            double d = Math.clamp((double) (ticks - event.tickDelta) / duration, 0, 1);
 
             if (fade) {
                 sideColor.a = (int) (sideColor.a * d);
