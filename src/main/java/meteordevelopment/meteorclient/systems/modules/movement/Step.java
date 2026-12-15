@@ -106,8 +106,8 @@ public class Step extends Module {
         return maxDamage;
     }
 
-    private boolean isSaferThanWith(double candidateDamage, double currentDamage, float health, int minimumHealth) {
-        return (health > minimumHealth && health - candidateDamage > minimumHealth) || candidateDamage <= currentDamage;
+    private boolean isSaferThanWith(double candidateDamage, double currentDamage) {
+        return (getHealth() > stepHealth.get() && getHealth() - candidateDamage > stepHealth.get()) || candidateDamage <= currentDamage;
     }
 
     private double getMaxSafeHeight() {
@@ -116,8 +116,6 @@ public class Step extends Module {
         double max = height.get();
         double h = 0;
         double currentDamage = getExplosionDamage();
-        float health = getHealth();
-        int minimumHealth = stepHealth.get();
         AABB initial = mc.player.getBoundingBox();
 
         // all of this is to avoid running into crystals which are behind
@@ -135,16 +133,16 @@ public class Step extends Module {
         try {
             for (int i = 1; i < max; i++) {
                 mc.player.setBoundingBox(initial.move(0, i, 0));
-                if (!isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) return h;
+                if (!isSaferThanWith(getExplosionDamage(), currentDamage)) return h;
 
                 mc.player.setBoundingBox(mc.player.getBoundingBox().move(inputOffset));
-                if (!isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) return h;
+                if (!isSaferThanWith(getExplosionDamage(), currentDamage)) return h;
 
                 h += 1;
             }
 
             mc.player.setBoundingBox(initial.move(0, max, 0));
-            if (isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) h = max;
+            if (isSaferThanWith(getExplosionDamage(), currentDamage)) h = max;
 
             return h;
         } finally {
