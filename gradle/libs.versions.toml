@@ -3,17 +3,17 @@
 jdk = "25"
 minecraft = "26.4"
 fabric-loader = "0.20.1"
-fabric-api = "0.169.3+26.4"
+fabric-api = "0.169.4+26.4"
 
 # Plugins
 # Loom (https://github.com/FabricMC/fabric-loom)
-loom = "1.19-SNAPSHOT"
+loom = "1.20-SNAPSHOT"
 # Error Prone Plugin (https://github.com/tbroyer/gradle-errorprone-plugin)
-errorprone-plugin = "5.1.1"
+errorprone-plugin = "5.2.0"
 
 # Mods
 # Baritone (https://github.com/MeteorDevelopment/baritone)
-baritone = "26.1-SNAPSHOT"
+baritone = "26.3-SNAPSHOT"
 # Sodium (https://github.com/CaffeineMC/sodium-fabric)
 sodium = "mc26.4-0.9.4-fabric"
 # Lithium (https://github.com/CaffeineMC/lithium-fabric)
@@ -39,9 +39,9 @@ minecraftauth = "5.0.2"
 
 # Libraries
 # Error Prone (https://github.com/google/error-prone)
-errorprone = "2.50.0"
+errorprone = "2.54.0"
 # NullAway (https://github.com/uber/NullAway)
-nullaway = "0.14.0"
+nullaway = "0.14.4"
 
 [libraries]
 # Fabric base
