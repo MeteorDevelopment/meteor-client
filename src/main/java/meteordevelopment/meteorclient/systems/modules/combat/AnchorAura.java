@@ -16,6 +16,8 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.entity.DamageUtils;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
+import meteordevelopment.meteorclient.utils.entity.SortPriority;
+import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
@@ -71,6 +73,13 @@ public class AnchorAura extends Module {
         .defaultValue(10)
         .min(0)
         .sliderMax(16)
+        .build()
+    );
+
+    private final Setting<SortPriority> targetPriority = sgGeneral.add(new EnumSetting.Builder<SortPriority>()
+        .name("target-priority")
+        .description("How to select the player to target.")
+        .defaultValue(SortPriority.LowestHealth)
         .build()
     );
 
@@ -266,7 +275,7 @@ public class AnchorAura extends Module {
     private float bestPlaceDamage;
     private final BlockPos.MutableBlockPos bestPlacePos = new BlockPos.MutableBlockPos();
 
-    private double bestBreakDamage;
+    private float bestBreakDamage;
     private final BlockPos.MutableBlockPos bestBreakPos = new BlockPos.MutableBlockPos();
 
     private BlockPos renderBlockPos;
@@ -289,6 +298,8 @@ public class AnchorAura extends Module {
 
     @Override
     public void onDeactivate() {
+        bestPlaceDamage = 0;
+        bestBreakDamage = 0;
         renderBlockPos = null;
         targets.clear();
     }
@@ -301,22 +312,15 @@ public class AnchorAura extends Module {
             return;
         }
 
+        renderBlockPos = null;
+
         // Pause
-        if (shouldPause()) {
-            renderBlockPos = null;
-            return;
-        }
+        if (shouldPause()) return;
 
-        // Target
+        // Get available targets
         targets.clear();
-        for (Entity entity : mc.level.entitiesForRendering()) {
-            if (isValidTarget(entity)) targets.add(entity);
-        }
-
-        if (targets.isEmpty()) {
-            renderBlockPos = null;
-            return;
-        }
+        TargetUtils.getList(targets, this::isValidTarget, targetPriority.get(), 10);
+        if (targets.isEmpty()) return;
 
         doAnchorAura();
     }
@@ -329,55 +333,60 @@ public class AnchorAura extends Module {
         int iteratorRange = (int) Math.ceil(Math.max(placeRange.get(), breakRange.get()));
         if (place.get()) BlockIterator.iCareAboutAirBlocks();
         BlockIterator.register(iteratorRange, iteratorRange, (blockPos, blockState) -> {
-            boolean isPlacing = blockState.getBlock() != Blocks.RESPAWN_ANCHOR;
-
-            // Check raycast and range
-            double baseRange = isPlacing ? placeRange.get() : breakRange.get();
-            double wallsRange = isPlacing ? placeWallsRange.get() : breakWallsRange.get();
-            if (isOutOfRange(blockPos, baseRange, wallsRange)) return;
-
-            // Check placement requirements
-            if (isPlacing) {
-                if (!BlockUtils.canPlace(blockPos)) return;
-
-                if (!airPlace.get() && isAirPlace(blockPos)) return;
-            }
-
-            float bestDamage = isPlacing ? (float) bestPlaceDamage : (float) bestBreakDamage;
-            Vec3 center = Vec3.atCenterOf(blockPos);
-
-            // The anchor must be safe for our player
-            float selfDamage = DamageUtils.anchorDamage(mc.player, center);
-            if (selfDamage > maxSelfDamage.get() && maxSelfDamage.get() < 36.0) return;
-            if (antiSuicide.get() && PlayerUtils.getTotalHealth() - selfDamage <= 0) return;
-
-            // Is the anchor damage optimal?
-            for (Entity target : targets) {
-                float targetDamage = DamageUtils.anchorDamage((LivingEntity) target, center);
-                if (targetDamage >= minDamage.get() && targetDamage > bestDamage) {
-                    if (isPlacing) {
-                        bestPlaceDamage = targetDamage;
-                        bestPlacePos.set(blockPos);
-                    } else {
-                        bestBreakDamage = targetDamage;
-                        bestBreakPos.set(blockPos);
-                    }
-                }
+            if (blockState.getBlock() == Blocks.RESPAWN_ANCHOR) {
+                setBreakInfo(blockPos);
+            } else {
+                setPlaceInfo(blockPos);
             }
         });
 
         BlockIterator.after(() -> {
-            renderBlockPos = null;
+            if (targets.isEmpty()) return;
 
             FindItemResult anchor = findInHotbar(stack -> stack.getItem() == Items.RESPAWN_ANCHOR);
             FindItemResult glowstone = findInHotbar(stack -> stack.getItem() == Items.GLOWSTONE);
 
             if (bestBreakDamage > 0) {
                 doBreak(glowstone);
-            } else if (bestPlaceDamage > 0 && place.get() && anchor.found() && glowstone.found()) {
+            } else if (bestPlaceDamage > 0 && anchor.found() && glowstone.found()) {
                 doPlace(anchor);
             }
         });
+    }
+
+    private void setPlaceInfo(BlockPos blockPos) {
+        if (!place.get()) return;
+        if (isOutOfRange(blockPos, placeRange.get(), placeWallsRange.get())) return;
+        if (!BlockUtils.canPlace(blockPos)) return;
+        if (!airPlace.get() && isAirPlace(blockPos)) return;
+
+        // The anchor must be safe for our player
+        Vec3 center = Vec3.atCenterOf(blockPos);
+        if (!isSelfDamageSafe(center)) return;
+
+        // Is the anchor damage optimal?
+        LivingEntity target = (LivingEntity) targets.getFirst();
+        float targetDamage = DamageUtils.anchorDamage(target, center);
+        if (targetDamage >= minDamage.get() && targetDamage > bestPlaceDamage) {
+            bestPlaceDamage = targetDamage;
+            bestPlacePos.set(blockPos);
+        }
+    }
+
+    private void setBreakInfo(BlockPos blockPos) {
+        if (isOutOfRange(blockPos, breakRange.get(), breakWallsRange.get())) return;
+
+        // The anchor must be safe for our player
+        Vec3 center = Vec3.atCenterOf(blockPos);
+        if (!isSelfDamageSafe(center)) return;
+
+        // Is the anchor damage optimal?
+        LivingEntity target = (LivingEntity) targets.getFirst();
+        float targetDamage = DamageUtils.anchorDamage(target, center);
+        if (targetDamage >= minDamage.get() && targetDamage > bestBreakDamage) {
+            bestBreakDamage = targetDamage;
+            bestBreakPos.set(blockPos);
+        }
     }
 
     private void doPlace(FindItemResult anchor) {
@@ -400,22 +409,22 @@ public class AnchorAura extends Module {
         // Set render info
         renderBlockPos = breakPos;
         
+        BlockState blockState = mc.level.getBlockState(breakPos);
+        if (blockState.getBlock() != Blocks.RESPAWN_ANCHOR) return;
+        
         boolean charge = false;
         boolean interact = false;
 
-        BlockState blockState = mc.level.getBlockState(breakPos);
-        if (blockState.getBlock() == Blocks.RESPAWN_ANCHOR) {
-            int charges = blockState.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES);
-            if (charges == 0 && glowstone.found() && chargeDelayLeft++ >= chargeDelay.get()) {
-                chargeDelayLeft = 0;
-                charges++;
-                charge = true;
-            }
+        int charges = blockState.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES);
+        if (charges == 0 && glowstone.found() && chargeDelayLeft++ >= chargeDelay.get()) {
+            chargeDelayLeft = 0;
+            charges++;
+            charge = true;
+        }
 
-            if (charges > 0 && breakDelayLeft++ >= breakDelay.get()) {
-                breakDelayLeft = 0;
-                interact = true;
-            }
+        if (charges > 0 && breakDelayLeft++ >= breakDelay.get()) {
+            breakDelayLeft = 0;
+            interact = true;
         }
 
         if (charge || interact) {
@@ -480,6 +489,13 @@ public class AnchorAura extends Module {
         if (notPlaceable.found()) return notPlaceable;
 
         return findInHotbar(stack -> !stack.getItem().equals(Items.GLOWSTONE));
+    }
+
+    private boolean isSelfDamageSafe(Vec3 center) {
+        float selfDamage = DamageUtils.anchorDamage(mc.player, center);
+        if (antiSuicide.get() && PlayerUtils.getTotalHealth() - selfDamage <= 0) return false;
+        // Ignore self damage if maxSelfDamage is set to max value
+        return selfDamage < maxSelfDamage.get() || maxSelfDamage.get() >= 36;
     }
 
     private boolean isOutOfRange(BlockPos blockPos, double baseRange, double wallsRange) {
