@@ -36,7 +36,6 @@ public class RenderUtils {
     private static final Pool<RenderBlock> renderBlockPool = new Pool<>(RenderBlock::new);
     private static final Map<Long, RenderBlock> renderBlocks = new LinkedHashMap<>();
 
-    // Reused on the render thread to avoid allocating matrix/vector scratch objects per update.
     private static final Matrix4f inverseProjection = new Matrix4f();
     private static final Matrix4f inverseView = new Matrix4f();
     private static final Vector4f screenCenter = new Vector4f();
