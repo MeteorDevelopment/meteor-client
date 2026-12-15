@@ -88,11 +88,11 @@ public final class StrongholdLocator {
     private static boolean isInStrongholdRing(double x, double z) {
         long distance = Math.round(Math.hypot(x, z));
 
-        // Rings 1-7 occupy alternating 1,536-block bands separated by 1,536-block gaps.
-        if (distance <= 21248) return (distance + 240) % 3072 > 1504;
+        // Preserve the existing 15-block edge tolerance for the first seven rings.
+        if (distance < 21264) return (distance + 240) % 3072 > 1504;
 
-        // The eighth ring is separate; the range between rings 7 and 8 is not valid.
-        return distance >= 22784 && distance <= 24320;
+        // Ring 8 begins after the gap following ring 7. Keep the same edge tolerance.
+        return distance >= 22769 && distance < 24336;
     }
 
     public record TrajectoryPrediction(int blockX, int blockZ, long accuracy) {
