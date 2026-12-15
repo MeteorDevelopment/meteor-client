@@ -5,7 +5,6 @@
 
 package meteordevelopment.meteorclient.systems.modules.movement;
 
-import com.google.common.collect.Streams;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.mixininterface.IVec3;
 import meteordevelopment.meteorclient.pathing.PathManagers;
@@ -21,7 +20,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.OptionalDouble;
 
 public class Step extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -96,20 +94,20 @@ public class Step extends Module {
     }
 
     private double getExplosionDamage() {
-        OptionalDouble crystalDamage = Streams.stream(mc.level.entitiesForRendering())
-            .filter(EndCrystal.class::isInstance)
-            .filter(Entity::isAlive)
-            .mapToDouble(entity -> DamageUtils.crystalDamage(mc.player, entity.position()))
-            .max();
-        return crystalDamage.orElse(0.0);
+        double maxDamage = 0;
+
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof EndCrystal) || !entity.isAlive()) continue;
+
+            double damage = DamageUtils.crystalDamage(mc.player, entity.position());
+            if (damage > maxDamage) maxDamage = damage;
+        }
+
+        return maxDamage;
     }
 
-    private boolean isSafe() {
-        return getHealth() > stepHealth.get() && getHealth() - getExplosionDamage() > stepHealth.get();
-    }
-
-    private boolean isSaferThanWith(double damage) {
-        return isSafe() || getExplosionDamage() - damage <= 0;
+    private boolean isSaferThanWith(double candidateDamage, double currentDamage, float health, int minimumHealth) {
+        return (health > minimumHealth && health - candidateDamage > minimumHealth) || candidateDamage <= currentDamage;
     }
 
     private double getMaxSafeHeight() {
@@ -118,6 +116,8 @@ public class Step extends Module {
         double max = height.get();
         double h = 0;
         double currentDamage = getExplosionDamage();
+        float health = getHealth();
+        int minimumHealth = stepHealth.get();
         AABB initial = mc.player.getBoundingBox();
 
         // all of this is to avoid running into crystals which are behind
@@ -132,26 +132,24 @@ public class Step extends Module {
         double xdot = inputOffset.x;
         inputOffset = new Vec3(input.y * xdot + input.x * zdot, 0, input.x * xdot + input.y * zdot);
 
-        for (int i = 1; i < max; i++) {
-            mc.player.setBoundingBox(initial.move(0, i, 0));
-            if (!isSaferThanWith(currentDamage)) {
-                mc.player.setBoundingBox(initial);
-                return h;
+        try {
+            for (int i = 1; i < max; i++) {
+                mc.player.setBoundingBox(initial.move(0, i, 0));
+                if (!isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) return h;
+
+                mc.player.setBoundingBox(mc.player.getBoundingBox().move(inputOffset));
+                if (!isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) return h;
+
+                h += 1;
             }
 
-            mc.player.setBoundingBox(mc.player.getBoundingBox().move(inputOffset));
-            if (!isSaferThanWith(currentDamage)) {
-                mc.player.setBoundingBox(initial);
-                return h;
-            }
-            h += 1;
+            mc.player.setBoundingBox(initial.move(0, max, 0));
+            if (isSaferThanWith(getExplosionDamage(), currentDamage, health, minimumHealth)) h = max;
+
+            return h;
+        } finally {
+            mc.player.setBoundingBox(initial);
         }
-        mc.player.setBoundingBox(initial.move(0, max, 0));
-
-        if (isSaferThanWith(currentDamage)) h = max;
-
-        mc.player.setBoundingBox(initial);
-        return h;
     }
 
     public enum ActiveWhen {
