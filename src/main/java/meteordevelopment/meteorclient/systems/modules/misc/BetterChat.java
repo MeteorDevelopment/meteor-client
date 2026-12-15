@@ -35,13 +35,17 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -407,6 +411,21 @@ public class BetterChat extends Module {
 
     public GuiMessage.Line line;
 
+    // UUID -> PlayerSkin
+    private final Map<UUID, PlayerSkin> skinCache = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, PlayerSkin> eldest) {
+            return size() > 500;
+        }
+    };
+
+    // Name -> UUID
+    private final Map<String, UUID> nameCache = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, UUID> eldest) {
+            return size() > 500;
+        }
+    };
 
     /**
      * Registers a custom player head to render based on a message prefix
@@ -466,9 +485,17 @@ public class BetterChat extends Module {
         if (sender == null) return;
 
         PlayerInfo entry = mc.getConnection().getPlayerInfo(sender.id());
-        if (entry == null) return;
+        PlayerSkin skin;
 
-        PlayerFaceExtractor.extractRenderState(graphics, entry.getSkin(), 0, y, 8, color);
+        if (entry != null) {
+            skin = entry.getSkin();
+            skinCache.put(sender.id(), skin);
+        }
+        else skin = skinCache.get(sender.id()); // Try from cache
+
+        if (skin == null) return;
+
+        PlayerFaceExtractor.extractRenderState(graphics, skin, 0, y, 8, color);
     }
 
     private GameProfile getSender(IGuiMessage line, String text) {
@@ -482,7 +509,16 @@ public class BetterChat extends Module {
                 String username = usernameMatcher.group(1);
 
                 PlayerInfo entry = mc.getConnection().getPlayerInfo(username);
-                if (entry != null) sender = entry.getProfile();
+
+                if (entry != null) {
+                    sender = entry.getProfile();
+                    nameCache.put(username.toLowerCase(), sender.id());
+                } else {
+                    UUID id = nameCache.get(username.toLowerCase());
+                    if (id != null) sender = new GameProfile(id, username);
+                }
+
+                if (sender != null) line.meteor$setSender(sender);
             }
         }
 
