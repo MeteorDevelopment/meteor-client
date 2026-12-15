@@ -479,7 +479,7 @@ public class BetterChat extends Module {
         PlayerFaceExtractor.extractRenderState(graphics, skin, 0, y, 8, color);
     }
 
-    private PlayerSkin getSkin(IGuiMessage line, String text) {
+    private @Nullable PlayerSkin getSkin(IGuiMessage line, String text) {
         GameProfile sender = line.meteor$getSender();
         String name = null;
 
