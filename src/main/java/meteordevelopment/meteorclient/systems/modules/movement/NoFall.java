@@ -36,7 +36,6 @@ import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -49,6 +48,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.FluidIds;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -367,7 +367,7 @@ public class NoFall extends Module {
                 mc.level.getEntityCollisions(mc.player, box.expandTowards(velocity)));
             Vec3 next = pos.add(movement);
             BlockHitResult path = mc.level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
-            if (path.getType() == HitResult.Type.BLOCK && mc.level.getFluidState(path.getBlockPos()).is(FluidTags.WATER)) return null;
+            if (path.getType() == HitResult.Type.BLOCK && mc.level.getFluidState(path.getBlockPos()).is(FluidIds.WATER)) return null;
 
             if (movement.y > velocity.y + 1e-7) {
                 // The bounding box can land on a ledge before its center reaches it.
