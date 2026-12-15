@@ -411,18 +411,10 @@ public class BetterChat extends Module {
 
     public GuiMessage.Line line;
 
-    // UUID -> PlayerSkin
-    private final Map<UUID, PlayerSkin> skinCache = new LinkedHashMap<>(64, 0.75f, true) {
+    // Name -> PlayerSkin
+    private final Map<String, PlayerSkin> skinCache = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<UUID, PlayerSkin> eldest) {
-            return size() > 500;
-        }
-    };
-
-    // Name -> UUID
-    private final Map<String, UUID> nameCache = new LinkedHashMap<>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, UUID> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, PlayerSkin> eldest) {
             return size() > 500;
         }
     };
@@ -480,49 +472,35 @@ public class BetterChat extends Module {
             }
         }
 
-        // Player
-        GameProfile sender = getSender(line, text);
-        if (sender == null) return;
-
-        PlayerInfo entry = mc.getConnection().getPlayerInfo(sender.id());
-        PlayerSkin skin;
-
-        if (entry != null) {
-            skin = entry.getSkin();
-            skinCache.put(sender.id(), skin);
-        }
-        else skin = skinCache.get(sender.id()); // Try from cache
-
+        // Player skin
+        PlayerSkin skin = getSkin(line, text);
         if (skin == null) return;
 
         PlayerFaceExtractor.extractRenderState(graphics, skin, 0, y, 8, color);
     }
 
-    private GameProfile getSender(IGuiMessage line, String text) {
+    private PlayerSkin getSkin(IGuiMessage line, String text) {
         GameProfile sender = line.meteor$getSender();
+        String name = null;
 
-        // If the packet did not contain a sender field then try to get the sender from the message
-        if (sender == null) {
+        if (sender != null) name = sender.name();
+        else {
+            // If the packet did not contain a sender field then try to get the sender from the message
             Matcher usernameMatcher = usernameRegex.matcher(text);
-
-            if (usernameMatcher.matches()) {
-                String username = usernameMatcher.group(1);
-
-                PlayerInfo entry = mc.getConnection().getPlayerInfo(username);
-
-                if (entry != null) {
-                    sender = entry.getProfile();
-                    nameCache.put(username.toLowerCase(), sender.id());
-                } else {
-                    UUID id = nameCache.get(username.toLowerCase());
-                    if (id != null) sender = new GameProfile(id, username);
-                }
-
-                if (sender != null) line.meteor$setSender(sender);
-            }
+            if (usernameMatcher.matches()) name = usernameMatcher.group(1);
         }
 
-        return sender;
+        if (name == null) return null;
+
+        PlayerInfo entry = mc.getConnection().getPlayerInfo(name);
+
+        if (entry != null) {
+            PlayerSkin skin = entry.getSkin();
+            skinCache.put(name, skin);
+            return skin;
+        }
+
+        return skinCache.get(name); // Try from cache
     }
 
     // Timestamps
