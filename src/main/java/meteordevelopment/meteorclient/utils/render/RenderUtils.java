@@ -92,7 +92,6 @@ public class RenderUtils {
     public static void renderTickingBlock(BlockPos blockPos, Color sideColor, Color lineColor, ShapeMode shapeMode, int excludeDir, int duration, boolean fade, boolean shrink) {
         long positionKey = blockPos.asLong();
 
-        // Replace an existing effect at this position in constant time.
         RenderBlock previous = renderBlocks.remove(positionKey);
         if (previous != null) renderBlockPool.free(previous);
 
