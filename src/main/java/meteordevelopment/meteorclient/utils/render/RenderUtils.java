@@ -58,21 +58,19 @@ public class RenderUtils {
         Matrix3x2fStack matrices = graphics.pose();
         matrices.pushMatrix();
 
-        try {
-            if (disableGuiScale) {
-                matrices.scale(1.0f / mc.getWindow().getGuiScale());
-            }
-
-            matrices.scale(scale, scale);
-
-            int scaledX = (int) (x / scale);
-            int scaledY = (int) (y / scale);
-
-            graphics.item(itemStack, scaledX, scaledY);
-            if (overlay) graphics.itemDecorations(mc.font, itemStack, scaledX, scaledY, countOverride);
-        } finally {
-            matrices.popMatrix();
+        if (disableGuiScale) {
+            matrices.scale(1.0f / mc.getWindow().getGuiScale());
         }
+
+        matrices.scale(scale, scale);
+
+        int scaledX = (int) (x / scale);
+        int scaledY = (int) (y / scale);
+
+        graphics.item(itemStack, scaledX, scaledY);
+        if (overlay) graphics.itemDecorations(mc.font, itemStack, scaledX, scaledY, countOverride);
+
+        matrices.popMatrix();
     }
 
     public static void drawItem(GuiGraphicsExtractor graphics, ItemStack itemStack, int x, int y, float scale, boolean overlay) {
@@ -159,25 +157,23 @@ public class RenderUtils {
 
             double d = Math.max(0.0, Math.min(1.0, (ticks - event.tickDelta) / (double) duration));
 
-            try {
-                if (fade) {
-                    sideColor.a = (int) (sideColor.a * d);
-                    lineColor.a = (int) (lineColor.a * d);
-                }
-                if (shrink) {
-                    x1 += d;
-                    y1 += d;
-                    z1 += d;
-                    x2 -= d;
-                    y2 -= d;
-                    z2 -= d;
-                }
-
-                event.renderer.box(x1, y1, z1, x2, y2, z2, sideColor, lineColor, shapeMode, excludeDir);
-            } finally {
-                sideColor.a = preSideA;
-                lineColor.a = preLineA;
+            if (fade) {
+                sideColor.a = (int) (sideColor.a * d);
+                lineColor.a = (int) (lineColor.a * d);
             }
+            if (shrink) {
+                x1 += d;
+                y1 += d;
+                z1 += d;
+                x2 -= d;
+                y2 -= d;
+                z2 -= d;
+            }
+
+            event.renderer.box(x1, y1, z1, x2, y2, z2, sideColor, lineColor, shapeMode, excludeDir);
+
+            sideColor.a = preSideA;
+            lineColor.a = preLineA;
         }
     }
 }
