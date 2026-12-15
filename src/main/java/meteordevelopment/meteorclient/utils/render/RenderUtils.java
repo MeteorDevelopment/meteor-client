@@ -79,8 +79,8 @@ public class RenderUtils {
     public static void updateScreenCenter(Matrix4fc projection, Matrix4fc view) {
         RenderUtils.projection.set(projection);
 
-        inverseProjection.set(projection).invert();
-        inverseView.set(view).invert();
+        projection.invert(inverseProjection);
+        view.invert(inverseView);
 
         screenCenter.set(0, 0, 0, 1).mul(inverseProjection).mul(inverseView);
         screenCenter.div(screenCenter.w);
