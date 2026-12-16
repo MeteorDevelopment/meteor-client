@@ -8,6 +8,8 @@ package meteordevelopment.meteorclient.mixin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
+import meteordevelopment.meteorclient.systems.modules.render.ItemHighlight;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
@@ -19,6 +21,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -137,14 +140,6 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
             }
         }
     }
-
-    // Item Highlight
-    // TODO: 26.4
-    /*@Inject(method = "extractSlot", at = @At("HEAD"))
-    private void onRenderSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
-        int color = Modules.get().get(ItemHighlight.class).getColor(slot.getItem());
-        if (color != -1) graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-    }*/
 
     // TODO: 26.4
     /*@ModifyReturnValue(method = "showTooltipWithItemInHand", at = @At("RETURN"))
