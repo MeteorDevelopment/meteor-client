@@ -112,6 +112,12 @@ public class Rotations {
     private static void onTickPre(TickEvent.Pre event) {
         rotating = false;
 
+        // Don't do rotations if the player is using a camera entity, i.e freecam mods.
+        if (mc.getCameraEntity() != mc.player) {
+            queue.clear();
+            return;
+        }
+
         if (lastRotation != null) {
             if (lastRotationTimer++ >= Config.get().rotationHoldTicks.get()) {
                 lastRotation = null;
