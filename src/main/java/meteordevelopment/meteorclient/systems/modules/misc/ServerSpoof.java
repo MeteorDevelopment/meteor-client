@@ -126,9 +126,15 @@ public class ServerSpoof extends Module {
         link.setStyle(link.getStyle()
             .withColor(ChatFormatting.BLUE)
             .withUnderlined(true)
-            .withClickEvent(new ClickEvent.OpenUrl(URI.create(packet.url())))
-            .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the pack url")))
         );
+
+        // only allow http(s) links, the url is provided by the server
+        if (getParsedResourcePackUrl(packet.url()) != null) {
+            link.setStyle(link.getStyle()
+                .withClickEvent(new ClickEvent.OpenUrl(URI.create(packet.url())))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the pack url")))
+            );
+        }
 
         MutableComponent acceptance = Component.literal("[Accept Pack]");
         acceptance.setStyle(acceptance.getStyle()
