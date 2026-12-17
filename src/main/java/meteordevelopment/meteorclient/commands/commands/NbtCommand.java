@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
@@ -190,11 +190,11 @@ public class NbtCommand extends Command {
             return SINGLE_SUCCESS;
         }));
 
-        builder.then(literal("count").then(argument("count", IntegerArgumentType.integer(-127, 127)).executes(context -> {
+        builder.then(literal("count").then(argument("count", IntegerArgument.integer(-127, 127)).executes(context -> {
             ItemStack stack = mc.player.getInventory().getSelectedItem();
 
             if (validBasic(stack)) {
-                int count = IntegerArgumentType.getInteger(context, "count");
+                int count = IntegerArgument.getInteger(context, "count");
                 stack.setCount(count);
                 setStack(stack);
                 info("Set mainhand stack count to %s.", count);

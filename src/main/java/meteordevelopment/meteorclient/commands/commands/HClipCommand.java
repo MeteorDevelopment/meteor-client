@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.DoubleArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import net.minecraft.commands.suggestions.SuggestionContext;
@@ -19,7 +19,7 @@ public class HClipCommand extends Command {
 
     @Override
     public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        builder.then(argument("blocks", DoubleArgumentType.doubleArg()).executes(context -> {
+        builder.then(argument("blocks", DoubleArgument.doubleArg()).executes(context -> {
             double blocks = context.getArgument("blocks", Double.class);
             Vec3 forward = Vec3.directionFromRotation(0, mc.player.getYRot()).normalize();
 

@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -35,10 +35,10 @@ public class GiveCommand extends Command {
             giveItem(item);
 
             return SINGLE_SUCCESS;
-        }).then(argument("number", IntegerArgumentType.integer(1, 99)).executes(context -> {
+        }).then(argument("number", IntegerArgument.integer(1, 99)).executes(context -> {
             if (!mc.player.getAbilities().instabuild) throw NOT_IN_CREATIVE.create();
 
-            ItemStack item = ItemArgument.getItem(context, "item").createItemStack(IntegerArgumentType.getInteger(context, "number"));
+            ItemStack item = ItemArgument.getItem(context, "item").createItemStack(IntegerArgument.getInteger(context, "number"));
             giveItem(item);
 
             return SINGLE_SUCCESS;

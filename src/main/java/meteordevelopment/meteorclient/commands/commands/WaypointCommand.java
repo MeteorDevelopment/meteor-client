@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import meteordevelopment.meteorclient.commands.Command;
@@ -47,10 +47,10 @@ public class WaypointCommand extends Command {
 
         builder.then(literal("add")
             .then(argument("pos", BlockPosArgumentType.blockPos())
-                .then(argument("waypoint", StringArgumentType.greedyString()).executes(context -> addWaypoint(context, true)))
+                .then(argument("waypoint", StringArgument.greedyString()).executes(context -> addWaypoint(context, true)))
             )
 
-            .then(argument("waypoint", StringArgumentType.greedyString()).executes(context -> addWaypoint(context, false)))
+            .then(argument("waypoint", StringArgument.greedyString()).executes(context -> addWaypoint(context, false)))
         );
 
         builder.then(literal("delete").then(argument("waypoint", WaypointArgumentType.create()).executes(context -> {
@@ -85,7 +85,7 @@ public class WaypointCommand extends Command {
 
         BlockPos pos = withCoords ? BlockPosArgumentType.getBlockPos(context, "pos") : mc.player.blockPosition().above(2);
         Waypoint waypoint = new Waypoint.Builder()
-            .name(StringArgumentType.getString(context, "waypoint"))
+            .name(StringArgument.getString(context, "waypoint"))
             .pos(pos)
             .dimension(PlayerUtils.getDimension())
             .build();

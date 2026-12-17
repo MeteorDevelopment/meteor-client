@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import net.minecraft.ChatFormatting;
@@ -25,8 +25,8 @@ public class DisconnectCommand extends Command {
             return SINGLE_SUCCESS;
         });
 
-        builder.then(argument("reason", StringArgumentType.greedyString()).executes(context -> {
-            mc.player.connection.handleDisconnect(new ClientboundDisconnectPacket(Component.literal(StringArgumentType.getString(context, "reason"))));
+        builder.then(argument("reason", StringArgument.greedyString()).executes(context -> {
+            mc.player.connection.handleDisconnect(new ClientboundDisconnectPacket(Component.literal(StringArgument.getString(context, "reason"))));
             return SINGLE_SUCCESS;
         }));
     }

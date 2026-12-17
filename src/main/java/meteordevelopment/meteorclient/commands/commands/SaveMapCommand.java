@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -41,8 +41,8 @@ public class SaveMapCommand extends Command {
             saveMap(128);
 
             return SINGLE_SUCCESS;
-        }).then(argument("scale", IntegerArgumentType.integer(1)).executes(context -> {
-            saveMap(IntegerArgumentType.getInteger(context, "scale"));
+        }).then(argument("scale", IntegerArgument.integer(1)).executes(context -> {
+            saveMap(IntegerArgument.getInteger(context, "scale"));
 
             return SINGLE_SUCCESS;
         }));

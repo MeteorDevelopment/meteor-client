@@ -6,7 +6,7 @@
 package meteordevelopment.meteorclient.commands.commands;
 
 import com.mojang.blaze3d.Blaze3D;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -123,7 +123,7 @@ public class NotebotCommand extends Command {
             return SINGLE_SUCCESS;
         })));
 
-        builder.then(literal("record").then(literal("save").then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+        builder.then(literal("record").then(literal("save").then(argument("name", StringArgument.greedyString()).executes(ctx -> {
             String name = ctx.getArgument("name", String.class);
             if (name == null || name.isEmpty()) {
                 throw INVALID_PATH.create(name);

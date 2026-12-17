@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.commands.Command;
@@ -69,7 +69,7 @@ public class MacroCommand extends Command {
                 .then(argument("delay", TimeArgument.time(0))
                     .executes(context -> {
                         Macro macro = MacroArgumentType.get(context);
-                        scheduleQueue.add(new ScheduledMacro(IntegerArgumentType.getInteger(context, "delay"), macro));
+                        scheduleQueue.add(new ScheduledMacro(IntegerArgument.getInteger(context, "delay"), macro));
 
                         return SINGLE_SUCCESS;
                     })

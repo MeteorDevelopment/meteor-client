@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -71,9 +71,9 @@ public class DropCommand extends Command {
         // Specific item
         builder.then(argument("item", ItemArgument.item())
             .executes(context -> drop(player -> dropItem(player, context, Integer.MAX_VALUE)))
-            .then(argument("amount", IntegerArgumentType.integer(1))
+            .then(argument("amount", IntegerArgument.integer(1))
                 .executes(context -> drop(player -> {
-                    int amount = IntegerArgumentType.getInteger(context, "amount");
+                    int amount = IntegerArgument.getInteger(context, "amount");
                     dropItem(player, context, amount);
                 })))
         );

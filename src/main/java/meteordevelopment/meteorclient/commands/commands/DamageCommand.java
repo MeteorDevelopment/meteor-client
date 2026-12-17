@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
@@ -26,8 +26,8 @@ public class DamageCommand extends Command {
 
     @Override
     public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        builder.then(argument("damage", IntegerArgumentType.integer(1, 7)).executes(context -> {
-            int amount = IntegerArgumentType.getInteger(context, "damage");
+        builder.then(argument("damage", IntegerArgument.integer(1, 7)).executes(context -> {
+            int amount = IntegerArgument.getInteger(context, "damage");
 
             if (mc.player.getAbilities().invulnerable) {
                 throw INVULNERABLE.create();

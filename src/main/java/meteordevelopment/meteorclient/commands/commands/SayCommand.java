@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.mixin.ClientPacketListenerAccessor;
@@ -29,7 +29,7 @@ public class SayCommand extends Command {
 
     @Override
     public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        builder.then(argument("message", StringArgumentType.greedyString()).executes(context -> {
+        builder.then(argument("message", StringArgument.greedyString()).executes(context -> {
             String msg = context.getArgument("message", String.class);
             Script script = MeteorStarscript.compile(msg);
 

@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -34,7 +34,7 @@ public class EnchantCommand extends Command {
     @Override
     public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.then(literal("one").then(argument("enchantment", RegistryEntryReferenceArgumentType.enchantment())
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 one(context, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
@@ -45,7 +45,7 @@ public class EnchantCommand extends Command {
         ));
 
         builder.then(literal("all_possible")
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 all(true, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
@@ -56,7 +56,7 @@ public class EnchantCommand extends Command {
         );
 
         builder.then(literal("all")
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 all(false, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
