@@ -322,28 +322,47 @@ public abstract class WTextBox extends WWidget {
         boolean noMods = Input.modsMatch(input.modifiers());
 
         if (ctrl && input.key() == KEY_V) {
-            clearSelection();
+            boolean hasSelection = selectionStart != selectionEnd;
+            int start = hasSelection ? Math.min(selectionStart, selectionEnd) : cursor;
+            int end = hasSelection ? Math.max(selectionStart, selectionEnd) : cursor;
 
-            String preText = text;
+            String newText = text.substring(0, start) + text.substring(end);
+            String previousText = text;
+            int previousCursor = cursor;
+
+            cursor = start;
+
             String clipboard = mc.keyboardHandler.getClipboard();
-            int addedChars = 0;
 
-            StringBuilder sb = new StringBuilder(text.length() + clipboard.length());
-            sb.append(text);
+            StringBuilder sb = new StringBuilder(newText.length() + clipboard.length());
+            sb.append(newText);
 
+            boolean insertedAny = false;
             for (int i = 0; i < clipboard.length(); i++) {
                 char c = clipboard.charAt(i);
                 if (filter.filter(sb.toString(), c)) {
-                    sb.insert(cursor + addedChars, c);
-                    addedChars++;
+                    sb.insert(cursor, c);
+                    cursor++;
+                    insertedAny = true;
                 }
             }
 
-            text = sb.toString();
-            cursor += addedChars;
-            resetSelection();
+            if (insertedAny) {
+                String pastedText = sb.toString();
+                if (!filter.isValidPaste(pastedText)) {
+                    cursor = previousCursor;
+                    return true;
+                }
 
-            if (!text.equals(preText)) runAction();
+                text = pastedText;
+                resetSelection();
+
+                if (!text.equals(previousText)) runAction();
+                else cursorChanged();
+            } else {
+                cursor = previousCursor;
+            }
+
             return true;
         } else if (input.key() == KEY_BACKSPACE) {
             if (cursor > 0 && cursor == selectionStart && cursor == selectionEnd) {
@@ -559,19 +578,31 @@ public abstract class WTextBox extends WWidget {
     public boolean onCharTyped(CharacterEvent input) {
         if (!focused) return false;
 
-        if (filter.filter(text, input.codepoint())) {
-            clearSelection();
+        boolean hasSelection = selectionStart != selectionEnd;
+        int start = hasSelection ? Math.min(selectionStart, selectionEnd) : cursor;
+        int end = hasSelection ? Math.max(selectionStart, selectionEnd) : cursor;
 
-            text = text.substring(0, cursor) + input.codepointAsString() + text.substring(cursor);
+        String newText = text.substring(0, start) + text.substring(end);
 
-            cursor++;
-            resetSelection();
-
-            runAction();
-            return true;
+        int previousCursor = cursor;
+        cursor = start;
+        if (!filter.filter(newText, input.codepoint())) {
+            cursor = previousCursor;
+            return false;
         }
 
-        return false;
+        String inserted = input.codepointAsString();
+
+        text = newText.substring(0, start)
+            + inserted
+            + newText.substring(start);
+
+        cursor = start + inserted.length();
+
+        resetSelection();
+        runAction();
+
+        return true;
     }
 
     @Override
@@ -587,6 +618,11 @@ public abstract class WTextBox extends WWidget {
         }
 
         return super.render(renderer, mouseX, mouseY, delta);
+    }
+
+    static String insertAtCursor(String text, int cursor, char c) {
+        cursor = Math.clamp(cursor, 0, text.length());
+        return text.substring(0, cursor) + c + text.substring(cursor);
     }
 
     private void clearSelection() {
