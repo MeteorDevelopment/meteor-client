@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.Utils;
+import meteordevelopment.meteorclient.utils.compat.GnetumCompat;
 import meteordevelopment.meteorclient.utils.render.MeteorMcGuiRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,6 +52,10 @@ public abstract class GuiRendererMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void render$preGui(CallbackInfo ci) {
         if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return;
+        // Gnetum flushes the main GUI renderer while its HUD framebuffer is bound.
+        // Do not render Meteor's dynamic menu into that cached framebuffer.
+        if (GnetumCompat.isFlushing()) return;
+
         var mc = Minecraft.getInstance();
 
         if (mc.gui.screen() == null || mc.gui.screen() instanceof WidgetScreen) return;
@@ -60,6 +65,9 @@ public abstract class GuiRendererMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void render$postGui(CallbackInfo ci) {
         if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return;
+        // The matching guard is needed for the post-GUI path used by HUD overlays and WidgetScreens.
+        if (GnetumCompat.isFlushing()) return;
+
         var mc = Minecraft.getInstance();
 
         RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(mc.gameRenderer.mainRenderTarget().getDepthTexture(), 1.0);
