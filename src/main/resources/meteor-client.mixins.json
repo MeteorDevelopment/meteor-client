@@ -57,6 +57,7 @@
     "ClientboundSetEntityMotionPacketAccessor",
     "ClientChunkCacheAccessor",
     "ClientChunkMapAccessor",
+    "ClientConfigurationPacketListenerImplMixin",
     "ClientLevelMixin",
     "ClientPacketListenerAccessor",
     "ClientPacketListenerMixin",
