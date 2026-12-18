@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import meteordevelopment.meteorclient.MixinPlugin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Xray;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -51,14 +52,14 @@ public abstract class ModelBlockRendererMixin {
     private void putQuadWithTint$xray(BlockQuadOutput output, float x, float y, float z, BlockAndTintGetter level, BlockState state, BlockPos pos, BakedQuad quad, CallbackInfo ci) {
         int alpha = ALPHAS.get();
 
-        if (alpha != -1) {
-            quadInstance.setColor(ARGB.color(alpha, quadInstance.getColor()));
+        if (alpha != -1 || !MixinPlugin.isIndigoPresent) {
+            quadInstance.setColor(ARGB.color(alpha == -1 ? 255 : alpha, quadInstance.getColor()));
         }
     }
 
     @ModifyReturnValue(method = "forceOpaque", at = @At("RETURN"))
-    private static boolean forceOpaque$xray(boolean original, boolean cutoutLeaves, BlockState blockState) {
-        return !original || Xray.getAlpha(blockState, null) == -1;
+    private static boolean forceOpaque$xray(boolean original, boolean cutoutLeaves, BlockState state) {
+        return original && Xray.getAlpha(state, null) == -1;
     }
 
     @ModifyArg(
