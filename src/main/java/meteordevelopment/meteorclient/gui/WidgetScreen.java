@@ -353,8 +353,11 @@ public abstract class WidgetScreen extends Screen {
             }
 
             if (onClose) {
-                double restoreX = mc.mouseHandler.getScaledXPos(mc.getWindow());
-                double restoreY = mc.mouseHandler.getScaledYPos(mc.getWindow());
+                var window = mc.getWindow();
+                double scaleX = window.getScreenWidth() / (double) window.getGuiScaledWidth();
+                double scaleY = window.getScreenHeight() / (double) window.getGuiScaledHeight();
+                double restoreX = mc.mouseHandler.getScaledXPos(window) * scaleX;
+                double restoreY = mc.mouseHandler.getScaledYPos(window) * scaleY;
 
                 taskAfterRender = () -> {
                     locked = true;
@@ -362,7 +365,7 @@ public abstract class WidgetScreen extends Screen {
 
                     // Restore mouse position to where it was when the screen was closed
                     if (parent != null) {
-                        SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) restoreX, (float) restoreY);
+                        SDLMouse.SDL_WarpMouseInWindow(window.handle(), (float) restoreX, (float) restoreY);
                     }
 
                     mc.textInputManager().stopTextInput(this);
