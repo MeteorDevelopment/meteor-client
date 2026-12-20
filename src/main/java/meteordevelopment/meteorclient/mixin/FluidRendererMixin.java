@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import meteordevelopment.meteorclient.MixinPlugin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Xray;
 import meteordevelopment.meteorclient.systems.modules.world.Ambience;
@@ -49,6 +50,8 @@ public abstract class FluidRendererMixin {
     @Inject(method = "tesselate", at = @At("HEAD"), cancellable = true)
     private void onTesselate(BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output, BlockState blockState, FluidState fluidState, CallbackInfo ci) {
         AMBIENT.set(ambience.isActive() && ambience.customLavaColor.get() && fluidState.is(FluidIds.LAVA));
+
+        // Xray and Wallhack
         int alpha = Xray.getFluidAlpha(fluidState, pos);
 
         if (alpha == 0) {
@@ -81,9 +84,7 @@ public abstract class FluidRendererMixin {
 
         if (AMBIENT.get()) {
             int a = ambience.lavaColor.get().a;
-            if (ambience.isActive() && ambience.customLavaColor.get() && a > 0 && a < 255) {
-                return ChunkSectionLayer.TRANSLUCENT;
-            }
+            if (a > 0 && a < 255) return ChunkSectionLayer.TRANSLUCENT;
         }
 
         return layer;
@@ -96,10 +97,9 @@ public abstract class FluidRendererMixin {
         if (AMBIENT.get()) {
             Color c = ambience.lavaColor.get();
             return ARGB.color(alpha != -1 ? alpha : c.a, c.r, c.g, c.b);
-        } else if (alpha != -1) {
-            return ARGB.color(alpha, ARGB.red(color), ARGB.green(color), ARGB.blue(color));
         }
 
-        return color;
+        if (alpha != -1) return ARGB.color(alpha, color);
+        return MixinPlugin.isIndigoPresent ? color : ARGB.color(255, color);
     }
 }
