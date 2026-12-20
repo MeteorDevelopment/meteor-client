@@ -24,8 +24,14 @@ public abstract class ShaderManagerMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/resources/Resource;readAllAsString()Ljava/lang/String;")
     )
     private static String meteor$terrainAlpha(String source, Identifier location) {
-        if (!location.equals(Identifier.withDefaultNamespace("shaders/core/terrain.vsh")) || MixinPlugin.isIndigoPresent) return source;
+        if (!location.equals(Identifier.withDefaultNamespace("shaders/core/terrain.vsh")) || MixinPlugin.isIndigoPresent)
+            return source;
+
         String original = "vec4(unpackUnorm(colorPacked).yzw * brightness, 1.0f)";
+
+        if (!source.contains(original))
+            throw new RuntimeException("shaders/core/terrain.vsh - failed to find color unpacking, shader was modified");
+
         return source.replace(original, "vec4(unpackUnorm(colorPacked).yzw * brightness, unpackUnorm(colorPacked).x)");
     }
 
