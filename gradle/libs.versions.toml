@@ -1,9 +1,9 @@
 [versions]
 # Fabric (https://fabricmc.net/develop)
 jdk = "25"
-minecraft = "26.4"
+minecraft = "26.4.1"
 fabric-loader = "0.20.1"
-fabric-api = "0.169.4+26.4"
+fabric-api = "0.170.0+26.4.1"
 
 # Plugins
 # Loom (https://github.com/FabricMC/fabric-loom)

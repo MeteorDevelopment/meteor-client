@@ -50,7 +50,7 @@
   },
   "depends": {
     "java": ">=${jdk_version}",
-    "minecraft": "${minecraft_version}",
+    "minecraft": [ "26.4", "26.4.1" ],
     "fabricloader": ">=${loader_version}"
   },
   "breaks": {
