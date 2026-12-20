@@ -416,6 +416,7 @@ public class Modules extends System<Modules> {
         add(new AutoCity());
         add(new AutoEXP());
         add(new AutoLog());
+        add(new AutoPearl());
         add(new AutoTotem());
         add(new AutoTrap());
         add(new AutoWeapon());
@@ -429,7 +430,6 @@ public class Modules extends System<Modules> {
         add(new Hitboxes());
         add(new HoleFiller());
         add(new KillAura());
-        add(new AutoPearl());
         add(new Offhand());
         add(new Quiver());
         add(new SelfAnvil());
