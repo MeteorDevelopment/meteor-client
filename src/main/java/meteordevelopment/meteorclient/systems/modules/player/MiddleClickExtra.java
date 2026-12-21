@@ -92,8 +92,6 @@ public class MiddleClickExtra extends Module {
         .build()
     );
 
-    // Lunge mode
-
     private final SettingGroup sgLunge = settings.createGroup("Lunge");
 
     private final Setting<Boolean> lungeHoldToRepeat = sgLunge.add(new BoolSetting.Builder()
@@ -336,7 +334,6 @@ public class MiddleClickExtra extends Module {
 
         Inventory inv = mc.player.getInventory();
 
-        // Mode switched away from Lunge, or lunging isn't possible right now: clean up (restoring the slot) and stop.
         if (!isLungeMode() || mc.player.isSpectator() || disabledByCreative()) {
             endLungeSession(inv);
             lungeKeyHeld = false;
@@ -424,7 +421,6 @@ public class MiddleClickExtra extends Module {
         ItemStack currentStack = inv.getItem(current);
         boolean onSpear = currentStack.is(ItemTags.SPEARS);
 
-        // Already resting on a non-spear slot and either the user wants to stay there or there's nothing to move.
         if (!onSpear && (lungeCarrierMode.get() == CarrierMode.Current || currentStack.isEmpty())) return current;
 
         int slot = findCarrierSlot(inv, true);
