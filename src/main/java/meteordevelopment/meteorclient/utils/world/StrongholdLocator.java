@@ -61,7 +61,11 @@ public final class StrongholdLocator {
             double worldX = majorX ? major : minor;
             double worldZ = majorX ? minor : major;
 
-            if (!isInStrongholdRing(worldX, worldZ)) break;
+            if (!isInStrongholdRing(worldX, worldZ)) {
+                // Keep following the trajectory: later stronghold rings may still intersect it.
+                major += step;
+                continue;
+            }
 
             double alignedMinor = Math.round(minor / CHUNK_SIZE) * CHUNK_SIZE;
             double alignmentError = Math.abs(alignedMinor - minor);
