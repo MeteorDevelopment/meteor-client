@@ -242,7 +242,6 @@ public class BlockUtils {
         VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
         if (shape.isEmpty()) return null;
 
-        // Try the face center first, then four offset points if it is occluded.
         double[][] samples = {
             { 0.5, 0.5 },
             { 0.2, 0.5 },
