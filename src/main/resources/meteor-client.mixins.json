@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "meteordevelopment.meteorclient.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "plugin": "meteordevelopment.meteorclient.MixinPlugin",
   "client": [
     "AABBMixin",
