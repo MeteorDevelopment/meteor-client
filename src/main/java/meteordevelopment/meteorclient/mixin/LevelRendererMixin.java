@@ -18,7 +18,6 @@ import meteordevelopment.meteorclient.mixininterface.ILevelRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.BlockSelection;
 import meteordevelopment.meteorclient.systems.modules.render.ESP;
-import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.utils.OutlineRenderCommandQueue;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.postprocess.EntityShader;
@@ -62,16 +61,6 @@ public abstract class LevelRendererMixin implements ILevelRenderer {
     private void onDrawHighlightedHitOutline(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, LevelRenderState levelRenderState, CallbackInfo ci) {
         if (Modules.get().isActive(BlockSelection.class)) ci.cancel();
     }
-
-    // No Render
-
-    // TODO: 26.4
-    /*@ModifyExpressionValue(method = "addSkyPass", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/CameraEntityRenderState;doesMobEffectBlockSky:Z", opcode = Opcodes.GETFIELD))
-    private boolean modifyMobEffectBlocksSky(boolean original) {
-        NoRender noRender = Modules.get().get(NoRender.class);
-        if (noRender.noBlindness() || noRender.noDarkness()) return false;
-        return original;
-    }*/
 
     // Entity Shaders
 

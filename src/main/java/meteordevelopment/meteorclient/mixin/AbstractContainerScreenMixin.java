@@ -8,8 +8,6 @@ package meteordevelopment.meteorclient.mixin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
-import meteordevelopment.meteorclient.systems.modules.render.ItemHighlight;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
@@ -21,7 +19,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -140,14 +137,4 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
             }
         }
     }
-
-    // TODO: 26.4
-    /*@ModifyReturnValue(method = "showTooltipWithItemInHand", at = @At("RETURN"))
-    private boolean showTooltipWithItemInHand(boolean original, ItemStack item) {
-        if (item.getTooltipImage().orElse(null) instanceof ClientTooltipComponent component) {
-            return original || component.showTooltipWithItemInHand();
-        }
-
-        return original;
-    }*/
 }
