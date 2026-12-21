@@ -39,7 +39,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 public class LocateCommand extends Command {
@@ -47,11 +46,12 @@ public class LocateCommand extends Command {
     private static final int MIN_EYE_TRAJECTORY_TICKS = 20;
     private static final int EYE_THROW_MATCH_TICKS = 20;
     private static final double EYE_THROW_MATCH_DISTANCE_SQUARED = 4.0;
+    private static final int EYE_SPAWN_TIMEOUT_TICKS = 40;
 
-    private volatile boolean awaitingEyeUse;
+    private boolean awaitingEyeUse;
     private final List<ThrowAttempt> throwAttempts = new ArrayList<>();
-    private volatile EyeSpawn pendingEyeSpawn;
-    private volatile long clientWorldTime;
+    private EyeSpawn pendingEyeSpawn;
+    private long eyeUseStartTick = -1;
 
     private boolean trackingEye;
     private int trackedEyeEntityId = -1;
@@ -326,9 +326,8 @@ public class LocateCommand extends Command {
     // Reset the Eye tracking state before another lookup.
     private void resetTracking() {
         awaitingEyeUse = false;
-        synchronized (throwAttempts) {
-            throwAttempts.clear();
-        }
+        throwAttempts.clear();
+        eyeUseStartTick = -1;
         pendingEyeSpawn = null;
         trackingEye = false;
         trackedEyeEntityId = -1;
@@ -362,49 +361,53 @@ public class LocateCommand extends Command {
         if (event.packet instanceof ServerboundUseItemPacket packet
             && mc.player.getItemInHand(packet.hand()).is(Items.ENDER_EYE)) {
             long worldTime = mc.level.getGameTime();
-            clientWorldTime = worldTime;
-
-            synchronized (throwAttempts) {
-                throwAttempts.add(new ThrowAttempt(mc.player.getEyePosition(), worldTime));
-            }
+            if (eyeUseStartTick < 0) eyeUseStartTick = worldTime;
+            throwAttempts.add(new ThrowAttempt(mc.player.getEyePosition(), worldTime));
         }
     }
 
     @EventHandler
     private void onReadPacket(PacketEvent.Receive event) {
-        if (!awaitingEyeUse || !(event.packet instanceof ClientboundAddEntityPacket packet)
+        if (!(event.packet instanceof ClientboundAddEntityPacket packet)
             || packet.getType() != EntityTypes.EYE_OF_ENDER) return;
 
+        int entityId = packet.getId();
         Vec3 spawnPosition = new Vec3(packet.getX(), packet.getY(), packet.getZ());
 
-        synchronized (throwAttempts) {
-            ThrowAttempt matchedAttempt = null;
-            double nearestDistanceSquared = EYE_THROW_MATCH_DISTANCE_SQUARED;
-            Iterator<ThrowAttempt> iterator = throwAttempts.iterator();
+        // Packet events can run on the network thread; all tracking state belongs to the client thread.
+        mc.execute(() -> matchEyeSpawn(entityId, spawnPosition));
+    }
 
-            while (iterator.hasNext()) {
-                ThrowAttempt attempt = iterator.next();
-                long elapsedTicks = clientWorldTime - attempt.worldTime();
+    private void matchEyeSpawn(int entityId, Vec3 spawnPosition) {
+        if (!awaitingEyeUse || mc.level == null) return;
 
-                if (elapsedTicks > EYE_THROW_MATCH_TICKS) {
-                    iterator.remove();
-                    continue;
-                }
+        long worldTime = mc.level.getGameTime();
+        ThrowAttempt matchedAttempt = null;
+        double nearestDistanceSquared = EYE_THROW_MATCH_DISTANCE_SQUARED;
 
-                if (elapsedTicks < 0) continue;
+        for (Iterator<ThrowAttempt> iterator = throwAttempts.iterator(); iterator.hasNext();) {
+            ThrowAttempt attempt = iterator.next();
+            long elapsedTicks = worldTime - attempt.worldTime();
 
-                double distanceSquared = attempt.playerEyePosition().distanceToSqr(spawnPosition);
-                if (distanceSquared < nearestDistanceSquared) {
-                    nearestDistanceSquared = distanceSquared;
-                    matchedAttempt = attempt;
-                }
+            if (elapsedTicks > EYE_THROW_MATCH_TICKS) {
+                iterator.remove();
+                continue;
             }
 
-            if (matchedAttempt != null) {
-                throwAttempts.clear();
-                awaitingEyeUse = false;
-                pendingEyeSpawn = new EyeSpawn(packet.getId(), spawnPosition);
+            if (elapsedTicks < 0) continue;
+
+            double distanceSquared = attempt.playerEyePosition().distanceToSqr(spawnPosition);
+            if (distanceSquared < nearestDistanceSquared) {
+                nearestDistanceSquared = distanceSquared;
+                matchedAttempt = attempt;
             }
+        }
+
+        if (matchedAttempt != null) {
+            throwAttempts.clear();
+            awaitingEyeUse = false;
+            eyeUseStartTick = -1;
+            pendingEyeSpawn = new EyeSpawn(entityId, spawnPosition);
         }
     }
 
@@ -412,9 +415,14 @@ public class LocateCommand extends Command {
     private void onTick(TickEvent.Post event) {
         if (mc.level == null) return;
 
-        clientWorldTime = mc.level.getGameTime();
-        synchronized (throwAttempts) {
-            throwAttempts.removeIf(attempt -> clientWorldTime - attempt.worldTime() > EYE_THROW_MATCH_TICKS);
+        long worldTime = mc.level.getGameTime();
+        throwAttempts.removeIf(attempt -> worldTime - attempt.worldTime() > EYE_THROW_MATCH_TICKS);
+
+        if (awaitingEyeUse && eyeUseStartTick >= 0 && worldTime - eyeUseStartTick > EYE_SPAWN_TIMEOUT_TICKS) {
+            resetTracking();
+            MeteorClient.EVENT_BUS.unsubscribe(this);
+            error("No Eye of Ender spawn was detected. Make sure the throw completed and try again.");
+            return;
         }
 
         EyeSpawn eyeSpawn = pendingEyeSpawn;
