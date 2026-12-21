@@ -38,21 +38,27 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 public class LocateCommand extends Command {
     private static final int EYE_TRAJECTORY_SAMPLE_TICKS = 80;
     private static final int MIN_EYE_TRAJECTORY_TICKS = 20;
+    private static final int EYE_THROW_MATCH_TICKS = 20;
+    private static final double EYE_THROW_MATCH_DISTANCE_SQUARED = 4.0;
 
-    private boolean awaitingEyeUse;
-    private boolean awaitingEyeSpawn;
+    private volatile boolean awaitingEyeUse;
+    private final List<ThrowAttempt> throwAttempts = new ArrayList<>();
+    private volatile EyeSpawn pendingEyeSpawn;
+    private volatile long clientWorldTime;
+
     private boolean trackingEye;
     private int trackedEyeEntityId = -1;
     private int eyeTrackingTicks;
     private boolean eyeBearingReady;
     private Vec3 firstEyePosition;
     private Vec3 secondEyePosition;
-    private Vec3 pendingEyePosition;
 
     private final List<Block> netherFortressBlocks = List.of(
         Blocks.NETHER_BRICKS,
@@ -314,14 +320,16 @@ public class LocateCommand extends Command {
     // Reset the Eye tracking state before another lookup.
     private void resetTracking() {
         awaitingEyeUse = false;
-        awaitingEyeSpawn = false;
+        synchronized (throwAttempts) {
+            throwAttempts.clear();
+        }
+        pendingEyeSpawn = null;
         trackingEye = false;
         trackedEyeEntityId = -1;
         eyeTrackingTicks = 0;
         eyeBearingReady = false;
         firstEyePosition = null;
         secondEyePosition = null;
-        pendingEyePosition = null;
     }
 
     private @Nullable Vec3 findByBlockList(List<Block> blockList) {
@@ -341,43 +349,80 @@ public class LocateCommand extends Command {
         MeteorClient.EVENT_BUS.unsubscribe(this);
     }
 
-    // Save the throw origin when the use packet is sent.
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (!awaitingEyeUse || mc.player == null) return;
+        if (!awaitingEyeUse || mc.player == null || mc.level == null) return;
 
-        if (event.packet instanceof ServerboundUseItemPacket && mc.player.getMainHandItem().is(Items.ENDER_EYE)) {
-            pendingEyePosition = mc.player.position();
-            awaitingEyeSpawn = true;
+        if (event.packet instanceof ServerboundUseItemPacket packet
+            && mc.player.getItemInHand(packet.getHand()).is(Items.ENDER_EYE)) {
+            long worldTime = mc.level.getGameTime();
+            clientWorldTime = worldTime;
+
+            synchronized (throwAttempts) {
+                throwAttempts.add(new ThrowAttempt(mc.player.getEyePosition(), worldTime));
+            }
         }
     }
 
-    // Ignore Eyes that did not come from the pending throw.
     @EventHandler
     private void onReadPacket(PacketEvent.Receive event) {
-        if (!awaitingEyeSpawn || pendingEyePosition == null) return;
+        if (!awaitingEyeUse || !(event.packet instanceof ClientboundAddEntityPacket packet)
+            || packet.getType() != EntityTypes.EYE_OF_ENDER) return;
 
-        if (event.packet instanceof ClientboundAddEntityPacket packet && packet.getType() == EntityTypes.EYE_OF_ENDER) {
-            double dx = packet.getX() - pendingEyePosition.x;
-            double dz = packet.getZ() - pendingEyePosition.z;
+        Vec3 spawnPosition = new Vec3(packet.getX(), packet.getY(), packet.getZ());
 
-            if (dx * dx + dz * dz > 16.0) return;
+        synchronized (throwAttempts) {
+            ThrowAttempt matchedAttempt = null;
+            double nearestDistanceSquared = EYE_THROW_MATCH_DISTANCE_SQUARED;
+            Iterator<ThrowAttempt> iterator = throwAttempts.iterator();
 
-            awaitingEyeUse = false;
-            awaitingEyeSpawn = false;
+            while (iterator.hasNext()) {
+                ThrowAttempt attempt = iterator.next();
+                long elapsedTicks = clientWorldTime - attempt.worldTime();
+
+                if (elapsedTicks > EYE_THROW_MATCH_TICKS) {
+                    iterator.remove();
+                    continue;
+                }
+
+                if (elapsedTicks < 0) continue;
+
+                double distanceSquared = attempt.playerEyePosition().distanceToSqr(spawnPosition);
+                if (distanceSquared < nearestDistanceSquared) {
+                    nearestDistanceSquared = distanceSquared;
+                    matchedAttempt = attempt;
+                }
+            }
+
+            if (matchedAttempt != null) {
+                throwAttempts.clear();
+                awaitingEyeUse = false;
+                pendingEyeSpawn = new EyeSpawn(packet.getId(), spawnPosition);
+            }
+        }
+    }
+
+    @EventHandler
+    private void onTick(TickEvent.Post event) {
+        if (mc.level == null) return;
+
+        clientWorldTime = mc.level.getGameTime();
+        synchronized (throwAttempts) {
+            throwAttempts.removeIf(attempt -> clientWorldTime - attempt.worldTime() > EYE_THROW_MATCH_TICKS);
+        }
+
+        EyeSpawn eyeSpawn = pendingEyeSpawn;
+        if (eyeSpawn != null) {
+            pendingEyeSpawn = null;
             trackingEye = true;
-            trackedEyeEntityId = packet.getId();
-            firstEyePosition = new Vec3(packet.getX(), packet.getY(), packet.getZ());
+            trackedEyeEntityId = eyeSpawn.entityId();
+            firstEyePosition = eyeSpawn.position();
             eyeTrackingTicks = 0;
             eyeBearingReady = false;
             info("Eye detected. Measuring its trajectory (about 4 seconds).");
         }
-    }
 
-    // Sample the Eye after it has travelled far enough.
-    @EventHandler
-    private void onTick(TickEvent.Post event) {
-        if (!trackingEye || mc.level == null || eyeBearingReady) return;
+        if (!trackingEye || eyeBearingReady) return;
         if (!(mc.level.getEntity(trackedEyeEntityId) instanceof EyeOfEnder eye)) return;
 
         eyeTrackingTicks++;
@@ -464,5 +509,11 @@ public class LocateCommand extends Command {
 
     private static String formatAccuracy(long accuracy) {
         return accuracy == Long.MAX_VALUE ? "exact" : Long.toString(accuracy);
+    }
+
+    private record ThrowAttempt(Vec3 playerEyePosition, long worldTime) {
+    }
+
+    private record EyeSpawn(int entityId, Vec3 position) {
     }
 }
