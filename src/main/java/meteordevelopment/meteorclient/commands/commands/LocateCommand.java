@@ -38,28 +38,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class LocateCommand extends Command {
-    private static final int EYE_TRAJECTORY_SAMPLE_TICKS = 80;
-    private static final int MIN_EYE_TRAJECTORY_TICKS = 20;
-    private static final int EYE_THROW_MATCH_TICKS = 20;
-    private static final double EYE_THROW_MATCH_DISTANCE_SQUARED = 4.0;
-    private static final int EYE_SPAWN_TIMEOUT_TICKS = 40;
-
-    private boolean awaitingEyeUse;
-    private final List<ThrowAttempt> throwAttempts = new ArrayList<>();
-    private EyeSpawn pendingEyeSpawn;
-    private long eyeUseStartTick = -1;
-
-    private boolean trackingEye;
-    private int trackedEyeEntityId = -1;
-    private int eyeTrackingTicks;
-    private boolean eyeBearingReady;
-    private Vec3 firstEyePosition;
-    private Vec3 secondEyePosition;
+    private final EyeTracker eyeTracker = new EyeTracker();
+    /** Previous throw, kept so that a second one can be crossed with it. */
+    private StrongholdLocator.Ray previousThrow;
+    private Level previousThrowLevel;
 
     private final List<Block> netherFortressBlocks = List.of(
         Blocks.NETHER_BRICKS,
@@ -208,11 +197,8 @@ public class LocateCommand extends Command {
             }
 
             if (foundEye) {
-                MeteorClient.EVENT_BUS.unsubscribe(this);
-                resetTracking();
-                awaitingEyeUse = true;
-                MeteorClient.EVENT_BUS.subscribe(this);
-                info("Throw one Eye of Ender. Its flight path will be sampled for about 4 seconds.");
+                eyeTracker.start(this::onEyeFlight, this::error);
+                info("Throw one Eye of Ender. For a better result, run this again after moving sideways.");
             } else if (BaritoneUtils.IS_AVAILABLE) {
                 Vec3 coords = findByBlockList(strongholdBlocks);
                 if (coords == null) {
@@ -320,22 +306,8 @@ public class LocateCommand extends Command {
 
     private void cancel() {
         warning("Locate canceled");
-        resetTracking();
-        MeteorClient.EVENT_BUS.unsubscribe(this);
-    }
-
-    // Reset the Eye tracking state before another lookup.
-    private void resetTracking() {
-        awaitingEyeUse = false;
-        throwAttempts.clear();
-        eyeUseStartTick = -1;
-        pendingEyeSpawn = null;
-        trackingEye = false;
-        trackedEyeEntityId = -1;
-        eyeTrackingTicks = 0;
-        eyeBearingReady = false;
-        firstEyePosition = null;
-        secondEyePosition = null;
+        eyeTracker.stop();
+        previousThrow = null;
     }
 
     private @Nullable Vec3 findByBlockList(List<Block> blockList) {
@@ -349,179 +321,133 @@ public class LocateCommand extends Command {
         return new Vec3(posList.getFirst().getX(), posList.getFirst().getY(), posList.getFirst().getZ());
     }
 
-    @EventHandler
-    private void onGameLeft(GameLeftEvent event) {
-        resetTracking();
-        MeteorClient.EVENT_BUS.unsubscribe(this);
-    }
-
-    @EventHandler
-    private void onSendPacket(PacketEvent.Send event) {
-        if (!awaitingEyeUse || mc.player == null || mc.level == null) return;
-
-        if (event.packet instanceof ServerboundUseItemPacket packet
-            && mc.player.getItemInHand(packet.hand()).is(Items.ENDER_EYE)) {
-            long worldTime = mc.level.getGameTime();
-            if (eyeUseStartTick < 0) eyeUseStartTick = worldTime;
-            throwAttempts.add(new ThrowAttempt(mc.player.getEyePosition(), worldTime));
+    private void onEyeFlight(Vec3 start, Vec3 end) {
+        StrongholdLocator.Ray ray = StrongholdLocator.Ray.of(start.x, start.z, end.x, end.z);
+        if (ray == null) {
+            error("The Eye barely moved horizontally. You may be very close to the stronghold.");
+            return;
         }
-    }
 
-    @EventHandler
-    private void onReadPacket(PacketEvent.Receive event) {
-        if (!(event.packet instanceof ClientboundAddEntityPacket packet)
-            || packet.getType() != EntityTypes.EYE_OF_ENDER) return;
+        StrongholdLocator.Ray previous = previousThrowLevel == mc.level ? previousThrow : null;
+        previousThrow = ray;
+        previousThrowLevel = mc.level;
 
-        int entityId = packet.getId();
-        Vec3 spawnPosition = new Vec3(packet.getX(), packet.getY(), packet.getZ());
-
-        // Packet events can run on the network thread; all tracking state belongs to the client thread.
-        mc.execute(() -> matchEyeSpawn(entityId, spawnPosition));
-    }
-
-    private void matchEyeSpawn(int entityId, Vec3 spawnPosition) {
-        if (!awaitingEyeUse || mc.level == null) return;
-
-        long worldTime = mc.level.getGameTime();
-        ThrowAttempt matchedAttempt = null;
-        double nearestDistanceSquared = EYE_THROW_MATCH_DISTANCE_SQUARED;
-
-        for (Iterator<ThrowAttempt> iterator = throwAttempts.iterator(); iterator.hasNext();) {
-            ThrowAttempt attempt = iterator.next();
-            long elapsedTicks = worldTime - attempt.worldTime();
-
-            if (elapsedTicks > EYE_THROW_MATCH_TICKS) {
-                iterator.remove();
-                continue;
-            }
-
-            if (elapsedTicks < 0) continue;
-
-            double distanceSquared = attempt.playerEyePosition().distanceToSqr(spawnPosition);
-            if (distanceSquared < nearestDistanceSquared) {
-                nearestDistanceSquared = distanceSquared;
-                matchedAttempt = attempt;
+        if (previous != null) {
+            StrongholdLocator.Prediction crossing = StrongholdLocator.intersect(previous, ray);
+            if (crossing != null) {
+                printPrediction("Stronghold from two throws: ", crossing);
+                return;
             }
         }
 
-        if (matchedAttempt != null) {
-            throwAttempts.clear();
-            awaitingEyeUse = false;
-            eyeUseStartTick = -1;
-            pendingEyeSpawn = new EyeSpawn(entityId, spawnPosition);
+        List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(start.x, start.z, end.x, end.z, 3);
+        if (predictions.isEmpty()) {
+            error("No stronghold candidate on this path. Move sideways and throw again.");
+            return;
         }
+
+        printPrediction("Estimated stronghold: ", predictions.getFirst());
+        for (int i = 1; i < predictions.size(); i++) printPrediction("Alternative: ", predictions.get(i));
+        info("This is an estimate. Move sideways and run the command again to confirm it.");
     }
 
-    @EventHandler
-    private void onTick(TickEvent.Post event) {
-        if (mc.level == null) return;
-
-        long worldTime = mc.level.getGameTime();
-        throwAttempts.removeIf(attempt -> worldTime - attempt.worldTime() > EYE_THROW_MATCH_TICKS);
-
-        if (awaitingEyeUse && eyeUseStartTick >= 0 && worldTime - eyeUseStartTick > EYE_SPAWN_TIMEOUT_TICKS) {
-            resetTracking();
-            MeteorClient.EVENT_BUS.unsubscribe(this);
-            error("No Eye of Ender spawn was detected. Make sure the throw completed and try again.");
-            return;
-        }
-
-        EyeSpawn eyeSpawn = pendingEyeSpawn;
-        if (eyeSpawn != null) {
-            pendingEyeSpawn = null;
-            trackingEye = true;
-            trackedEyeEntityId = eyeSpawn.entityId();
-            firstEyePosition = eyeSpawn.position();
-            eyeTrackingTicks = 0;
-            eyeBearingReady = false;
-            info("Eye detected. Measuring its trajectory (about 4 seconds).");
-        }
-
-        if (!trackingEye || eyeBearingReady) return;
-        if (!(mc.level.getEntity(trackedEyeEntityId) instanceof EyeOfEnder eye)) return;
-
-        eyeTrackingTicks++;
-        if (eyeTrackingTicks >= EYE_TRAJECTORY_SAMPLE_TICKS) {
-            captureEyeBearing(eye.position());
-            if (eyeBearingReady) {
-                info("Eye trajectory sampled. Waiting for it to disappear...");
-            }
-        }
-    }
-
-    // Reject samples that do not provide a stable direction.
-    private void captureEyeBearing(Vec3 secondEyePosition) {
-        if (firstEyePosition == null) return;
-
-        double dx = secondEyePosition.x - firstEyePosition.x;
-        double dz = secondEyePosition.z - firstEyePosition.z;
-        if (!Double.isFinite(dx) || !Double.isFinite(dz) || dx * dx + dz * dz < 4.0) return;
-
-        this.secondEyePosition = secondEyePosition;
-        eyeBearingReady = true;
-    }
-
-    // Use the last position when the Eye disappears before the scheduled sample.
-    @EventHandler
-    private void onRemoveEntity(EntityRemovedEvent event) {
-        if (!trackingEye || !(event.entity instanceof EyeOfEnder eye) || eye.getId() != trackedEyeEntityId) return;
-
-        if (!eyeBearingReady && eyeTrackingTicks >= MIN_EYE_TRAJECTORY_TICKS) {
-            captureEyeBearing(eye.position());
-        }
-
-        trackingEye = false;
-        MeteorClient.EVENT_BUS.unsubscribe(this);
-
-        if (mc.player == null) {
-            resetTracking();
-            return;
-        }
-
-        if (!eyeBearingReady) {
-            resetTracking();
-            error("The Eye disappeared before enough of its flight path was measured. Try again.");
-            return;
-        }
-
-        Vec3 eyeStart = firstEyePosition;
-        Vec3 eyeEnd = secondEyePosition;
-        resetTracking();
-
-        if (eyeStart == null || eyeEnd == null) {
-            error("Could not read the Eye's flight path. Try throwing another Eye.");
-            return;
-        }
-
-        List<StrongholdLocator.TrajectoryPrediction> trajectoryPredictions = StrongholdLocator.predictFromTrajectory(
-            eyeStart.x,
-            eyeStart.z,
-            eyeEnd.x,
-            eyeEnd.z,
-            3
-        );
-
-        if (trajectoryPredictions.isEmpty()) {
-            error("No stronghold candidate matched the Eye's trajectory and ring. Try another throw.");
-            return;
-        }
-
-        StrongholdLocator.TrajectoryPrediction best = trajectoryPredictions.getFirst();
-        MutableComponent text = Component.literal("Stronghold at ");
-        text.append(ChatUtils.formatCoords(new Vec3(best.blockX(), 0, best.blockZ())));
+    private void printPrediction(String label, StrongholdLocator.Prediction prediction) {
+        MutableComponent text = Component.literal(label);
+        text.append(ChatUtils.formatCoords(new Vec3(prediction.blockX(), 0, prediction.blockZ())));
         info(text);
+    }
 
-        for (int i = 1; i < trajectoryPredictions.size(); i++) {
-            StrongholdLocator.TrajectoryPrediction alternative = trajectoryPredictions.get(i);
-            MutableComponent alternativeText = Component.literal("Alternative " + (i + 1) + ": ");
-            alternativeText.append(ChatUtils.formatCoords(new Vec3(alternative.blockX(), 0, alternative.blockZ())));
-            info(alternativeText);
+    /** Follows the next Eye of Ender thrown by the player and reports its flight path. */
+    private static class EyeTracker {
+        private static final int TIMEOUT_TICKS = 200;
+        private static final int MIN_FLIGHT_TICKS = 20;
+        /** Allows for the player moving between the throw and the server spawning the Eye. */
+        private static final double MAX_SPAWN_DISTANCE_SQUARED = 36;
+
+        private BiConsumer<Vec3, Vec3> onFlight;
+        private Consumer<String> onFail;
+
+        private Vec3 throwPosition;
+        private Vec3 spawnPosition;
+        private int entityId;
+        private int ticksSinceThrow;
+        private int flightTicks;
+
+        private void start(BiConsumer<Vec3, Vec3> onFlight, Consumer<String> onFail) {
+            stop();
+            this.onFlight = onFlight;
+            this.onFail = onFail;
+            MeteorClient.EVENT_BUS.subscribe(this);
         }
-    }
 
-    private record ThrowAttempt(Vec3 playerEyePosition, long worldTime) {
-    }
+        private void stop() {
+            MeteorClient.EVENT_BUS.unsubscribe(this);
+            throwPosition = null;
+            spawnPosition = null;
+            entityId = -1;
+            ticksSinceThrow = 0;
+            flightTicks = 0;
+        }
 
-    private record EyeSpawn(int entityId, Vec3 position) {
+        private void fail(String reason) {
+            stop();
+            onFail.accept(reason);
+        }
+
+        @EventHandler
+        private void onSendPacket(PacketEvent.Send event) {
+            if (spawnPosition != null || mc.player == null) return;
+
+            if (event.packet instanceof ServerboundUseItemPacket packet && mc.player.getItemInHand(packet.hand()).is(Items.ENDER_EYE)) {
+                throwPosition = mc.player.getEyePosition();
+                ticksSinceThrow = 0;
+            }
+        }
+
+        @EventHandler
+        private void onReceivePacket(PacketEvent.Receive event) {
+            if (!(event.packet instanceof ClientboundAddEntityPacket packet) || packet.getType() != EntityTypes.EYE_OF_ENDER) return;
+
+            int id = packet.getId();
+            Vec3 position = new Vec3(packet.getX(), packet.getY(), packet.getZ());
+
+            // Packet events can run on the network thread.
+            mc.execute(() -> {
+                if (throwPosition == null || spawnPosition != null) return;
+                if (throwPosition.distanceToSqr(position) > MAX_SPAWN_DISTANCE_SQUARED) return;
+
+                entityId = id;
+                spawnPosition = position;
+            });
+        }
+
+        @EventHandler
+        private void onTick(TickEvent.Post event) {
+            if (mc.level == null || throwPosition == null) return;
+
+            if (mc.level.dimension() != Level.OVERWORLD) fail("You left the Overworld.");
+            else if (++ticksSinceThrow > TIMEOUT_TICKS) fail("Lost track of the Eye of Ender. Try again.");
+            else if (spawnPosition != null && mc.level.getEntity(entityId) != null) flightTicks++;
+        }
+
+        @EventHandler
+        private void onEntityRemoved(EntityRemovedEvent event) {
+            if (spawnPosition == null || !(event.entity instanceof EyeOfEnder eye) || eye.getId() != entityId) return;
+
+            if (flightTicks < MIN_FLIGHT_TICKS) {
+                fail("The Eye disappeared before enough of its flight was measured. Try again.");
+                return;
+            }
+
+            Vec3 start = spawnPosition;
+            Vec3 end = eye.position();
+            stop();
+            onFlight.accept(start, end);
+        }
+
+        @EventHandler
+        private void onGameLeft(GameLeftEvent event) {
+            stop();
+        }
     }
 }
