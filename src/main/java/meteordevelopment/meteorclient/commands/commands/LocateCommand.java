@@ -353,8 +353,9 @@ public class LocateCommand extends Command {
     private void onSendPacket(PacketEvent.Send event) {
         if (!awaitingEyeUse || mc.player == null || mc.level == null) return;
 
-        if (event.packet instanceof ServerboundUseItemPacket packet
-            && mc.player.getItemInHand(packet.getHand()).is(Items.ENDER_EYE)) {
+        if (event.packet instanceof ServerboundUseItemPacket
+            && (mc.player.getMainHandItem().is(Items.ENDER_EYE)
+                || mc.player.getOffhandItem().is(Items.ENDER_EYE))) {
             long worldTime = mc.level.getGameTime();
             clientWorldTime = worldTime;
 
