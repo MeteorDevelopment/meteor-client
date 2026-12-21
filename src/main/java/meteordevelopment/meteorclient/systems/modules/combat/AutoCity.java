@@ -208,13 +208,21 @@ public class AutoCity extends Module {
     }
 
     public void mine(boolean done) {
-        InvUtils.swap(pick.slot(), switchMode.get() == SwitchMode.Silent);
-        if (rotate.get()) Rotations.rotate(Rotations.getYaw(targetPos), Rotations.getPitch(targetPos));
+        BlockPos blockPos = targetPos;
+        if (rotate.get()) {
+            Rotations.rotate(Rotations.getYaw(blockPos), Rotations.getPitch(blockPos), () -> mineBlock(blockPos, done));
+        } else {
+            mineBlock(blockPos, done);
+        }
+    }
 
-        Direction direction = BlockUtils.getDirection(targetPos);
+    private void mineBlock(BlockPos blockPos, boolean done) {
+        InvUtils.swap(pick.slot(), switchMode.get() == SwitchMode.Silent);
+
+        Direction direction = BlockUtils.getDirection(blockPos);
         if (!done)
-            mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, targetPos, direction, sequence));
-        mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, targetPos, direction, sequence));
+            mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, blockPos, direction, sequence));
+        mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction, sequence));
 
         SwingMode.of(swingHand.get()).attackSwing(InteractionHand.MAIN_HAND);
 

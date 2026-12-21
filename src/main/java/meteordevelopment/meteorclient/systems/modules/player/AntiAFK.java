@@ -208,8 +208,11 @@ public class AntiAFK extends Module {
 
         // Jump
         if (jump.get()) {
-            if (mc.options.keyJump.isDown()) mc.options.keyJump.setDown(false);
-            else if (random.nextInt(99) == 0) mc.options.keyJump.setDown(true);
+            if (mc.options.keyJump.isDown()) {
+                mc.options.keyJump.setDown(false);
+            } else if (mc.player.onGround() && random.nextInt(99) == 0) {
+                mc.options.keyJump.setDown(true);
+            }
         }
 
         // Swing
