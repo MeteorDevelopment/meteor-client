@@ -9,96 +9,95 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Estimates stronghold locations from a sampled Eye of Ender flight path. */
+/** Estimates stronghold locations from Eye of Ender flight paths. */
 public final class StrongholdLocator {
-    private static final double CHUNK_SIZE = 16.0;
+    private static final int CHUNK = 16;
+    private static final int RINGS = 8;
+    /** Biome snapping can move a stronghold this far out of its ring. */
+    private static final int RING_MARGIN = 112;
+    private static final int MAX_DISTANCE = 1280 + 3072 * RINGS;
+    private static final double MAX_ANGLE_ERROR = Math.toRadians(0.5);
+    private static final double MIN_CROSSING_ANGLE = Math.toRadians(2);
 
     private StrongholdLocator() {
     }
 
-    // Find chunk positions where the observed flight path aligns with the stronghold rings.
-    public static List<TrajectoryPrediction> predictFromTrajectory(
-        double startX,
-        double startZ,
-        double endX,
-        double endZ,
-        int maximumPredictions
-    ) {
-        if (!Double.isFinite(startX) || !Double.isFinite(startZ)
-            || !Double.isFinite(endX) || !Double.isFinite(endZ)) {
-            throw new IllegalArgumentException("Eye trajectory positions must be finite.");
-        }
-        if (maximumPredictions <= 0) return List.of();
+    /** Chunks in the nearest ring ahead of the throw, best angular match first. */
+    public static List<Prediction> predictFromTrajectory(double startX, double startZ, double endX, double endZ, int maximumPredictions) {
+        Ray ray = Ray.of(startX, startZ, endX, endZ);
+        if (ray == null || maximumPredictions <= 0) return List.of();
 
-        double deltaX = endX - startX;
-        double deltaZ = endZ - startZ;
-        if (deltaX * deltaX + deltaZ * deltaZ < 4.0) return List.of();
+        boolean majorX = Math.abs(ray.dirX) >= Math.abs(ray.dirZ);
+        double origin = majorX ? startX : startZ;
+        double otherOrigin = majorX ? startZ : startX;
+        double dir = majorX ? ray.dirX : ray.dirZ;
+        double otherDir = majorX ? ray.dirZ : ray.dirX;
+        int step = dir > 0 ? CHUNK : -CHUNK;
+        long major = Math.round(origin / CHUNK) * CHUNK;
 
-        boolean majorX = Math.abs(deltaX) >= Math.abs(deltaZ);
-        double originMajor = majorX ? startX : startZ;
-        double originMinor = majorX ? startZ : startX;
-        double directionMajor = majorX ? deltaX : deltaZ;
-        double directionMinor = majorX ? deltaZ : deltaX;
-        double slope = directionMinor / directionMajor;
-        double step = directionMajor > 0.0 ? CHUNK_SIZE : -CHUNK_SIZE;
+        List<Prediction> candidates = new ArrayList<>();
+        int ring = -1;
 
-        double major = Math.round(originMajor / CHUNK_SIZE) * CHUNK_SIZE;
+        for (int i = 0; i <= MAX_DISTANCE * 2 / CHUNK; i++, major += step) {
+            long minor = Math.round((otherOrigin + (major - origin) * otherDir / dir) / CHUNK) * CHUNK;
+            long x = majorX ? major : minor;
+            long z = majorX ? minor : major;
 
-        boolean foundRing = false;
-        for (int i = 0; i < 2048; i++) {
-            double minor = originMinor + (major - originMajor) * slope;
-            if (isInStrongholdRing(majorX ? major : minor, majorX ? minor : major)) {
-                foundRing = true;
-                break;
-            }
-            major += step;
-        }
-        if (!foundRing) return List.of();
+            int current = ringAt(x, z);
+            if (current < 0) continue;
 
-        List<TrajectoryPrediction> predictions = new ArrayList<>();
-        for (int i = 0; i < 2048; i++) {
-            double minor = originMinor + (major - originMajor) * slope;
-            double worldX = majorX ? major : minor;
-            double worldZ = majorX ? minor : major;
+            double relX = x - startX, relZ = z - startZ;
+            double forward = relX * ray.dirX + relZ * ray.dirZ;
+            if (forward <= 0) continue;
 
-            if (!isInStrongholdRing(worldX, worldZ)) {
-                // Keep following the trajectory: later stronghold rings may still intersect it.
-                major += step;
-                continue;
-            }
+            double error = Math.atan2(Math.abs(relX * ray.dirZ - relZ * ray.dirX), forward);
+            if (error > MAX_ANGLE_ERROR) continue;
 
-            double alignedMinor = Math.round(minor / CHUNK_SIZE) * CHUNK_SIZE;
-            double alignmentError = Math.abs(alignedMinor - minor);
-            long accuracy = alignmentError < 1.0e-9
-                ? Long.MAX_VALUE
-                : (long) (1.0 / alignmentError);
+            // The Eye points to the nearest stronghold, so don't look past the first ring hit.
+            if (ring < 0) ring = current;
+            else if (current != ring) break;
 
-            if (accuracy > 2) {
-                int blockX = (int) (Math.round((majorX ? major : alignedMinor) / CHUNK_SIZE) * CHUNK_SIZE);
-                int blockZ = (int) (Math.round((majorX ? alignedMinor : major) / CHUNK_SIZE) * CHUNK_SIZE);
-                predictions.add(new TrajectoryPrediction(blockX, blockZ, accuracy));
-            }
-
-            major += step;
+            candidates.add(new Prediction((int) x, (int) z, error));
         }
 
-        predictions.sort(Comparator.comparingLong(TrajectoryPrediction::accuracy).reversed());
-        if (predictions.size() > maximumPredictions) {
-            return List.copyOf(predictions.subList(0, maximumPredictions));
-        }
-        return List.copyOf(predictions);
+        candidates.sort(Comparator.comparingDouble(Prediction::angleError));
+        return List.copyOf(candidates.subList(0, Math.min(maximumPredictions, candidates.size())));
     }
 
-    private static boolean isInStrongholdRing(double x, double z) {
-        long distance = Math.round(Math.hypot(x, z));
+    /** Crossing point of two throws, or null if they are too parallel or cross behind a throw. */
+    public static Prediction intersect(Ray first, Ray second) {
+        double cross = first.dirX * second.dirZ - first.dirZ * second.dirX;
+        if (Math.abs(cross) < Math.sin(MIN_CROSSING_ANGLE)) return null;
 
-        // Preserve the existing 15-block edge tolerance for the first seven rings.
-        if (distance < 21264) return (distance + 240) % 3072 > 1504;
+        double dx = second.x - first.x, dz = second.z - first.z;
+        double t = (dx * second.dirZ - dz * second.dirX) / cross;
+        double u = (dx * first.dirZ - dz * first.dirX) / cross;
+        if (t <= 0 || u <= 0) return null;
 
-        // Ring 8 begins after the gap following ring 7. Keep the same edge tolerance.
-        return distance >= 22769 && distance < 24336;
+        int x = (int) Math.round((first.x + first.dirX * t) / CHUNK) * CHUNK;
+        int z = (int) Math.round((first.z + first.dirZ * t) / CHUNK) * CHUNK;
+        return new Prediction(x, z, 0);
     }
 
-    public record TrajectoryPrediction(int blockX, int blockZ, long accuracy) {
+    private static int ringAt(double x, double z) {
+        double distance = Math.hypot(x, z);
+        for (int ring = 0; ring < RINGS; ring++) {
+            int inner = 1280 + 3072 * ring;
+            if (distance >= inner - RING_MARGIN && distance <= inner + 1536 + RING_MARGIN) return ring;
+        }
+        return -1;
+    }
+
+    /** A throw: start position and normalized horizontal direction. */
+    public record Ray(double x, double z, double dirX, double dirZ) {
+        public static Ray of(double startX, double startZ, double endX, double endZ) {
+            double dx = endX - startX, dz = endZ - startZ;
+            double length = Math.hypot(dx, dz);
+            if (!Double.isFinite(startX) || !Double.isFinite(startZ) || !Double.isFinite(length) || length < 2) return null;
+            return new Ray(startX, startZ, dx / length, dz / length);
+        }
+    }
+
+    public record Prediction(int blockX, int blockZ, double angleError) {
     }
 }
