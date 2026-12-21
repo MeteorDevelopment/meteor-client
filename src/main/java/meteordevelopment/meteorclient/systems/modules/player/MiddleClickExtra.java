@@ -314,8 +314,6 @@ public class MiddleClickExtra extends Module {
         return disableInCreative.get() && mc.player.gameMode() == GameType.CREATIVE;
     }
 
-    // Lunge logic
-    //
     // A middle click starts a "session". While it is active we rest on a "carrier" slot (an empty slot or any slot
     // that isn't a spear, see chooseCarrier) and select the spear only for the single click that performs the lunge,
     // then switch straight back. That way the spear is never left in hand between lunges. The session ends once the
