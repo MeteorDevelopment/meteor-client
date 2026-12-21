@@ -510,20 +510,14 @@ public class LocateCommand extends Command {
         StrongholdLocator.TrajectoryPrediction best = trajectoryPredictions.getFirst();
         MutableComponent text = Component.literal("Stronghold at ");
         text.append(ChatUtils.formatCoords(new Vec3(best.blockX(), 0, best.blockZ())));
-        text.append(Component.literal(" (grid fit: " + formatAccuracy(best.accuracy()) + ")"));
         info(text);
 
         for (int i = 1; i < trajectoryPredictions.size(); i++) {
             StrongholdLocator.TrajectoryPrediction alternative = trajectoryPredictions.get(i);
             MutableComponent alternativeText = Component.literal("Alternative " + (i + 1) + ": ");
             alternativeText.append(ChatUtils.formatCoords(new Vec3(alternative.blockX(), 0, alternative.blockZ())));
-            alternativeText.append(Component.literal(" (grid fit: " + formatAccuracy(alternative.accuracy()) + ")"));
             info(alternativeText);
         }
-    }
-
-    private static String formatAccuracy(long accuracy) {
-        return accuracy == Long.MAX_VALUE ? "exact" : Long.toString(accuracy);
     }
 
     private record ThrowAttempt(Vec3 playerEyePosition, long worldTime) {
