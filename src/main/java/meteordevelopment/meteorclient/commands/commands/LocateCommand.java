@@ -201,7 +201,13 @@ public class LocateCommand extends Command {
         builder.then(literal("stronghold").executes(_ -> {
             boolean foundEye = InvUtils.testInHotbar(Items.ENDER_EYE);
 
+            if (mc.level == null || mc.level.dimension() != Level.OVERWORLD) {
+                error("You need to be in the Overworld to locate a stronghold.");
+                return SINGLE_SUCCESS;
+            }
+
             if (foundEye) {
+                MeteorClient.EVENT_BUS.unsubscribe(this);
                 resetTracking();
                 awaitingEyeUse = true;
                 MeteorClient.EVENT_BUS.subscribe(this);
@@ -353,9 +359,8 @@ public class LocateCommand extends Command {
     private void onSendPacket(PacketEvent.Send event) {
         if (!awaitingEyeUse || mc.player == null || mc.level == null) return;
 
-        if (event.packet instanceof ServerboundUseItemPacket
-            && (mc.player.getMainHandItem().is(Items.ENDER_EYE)
-                || mc.player.getOffhandItem().is(Items.ENDER_EYE))) {
+        if (event.packet instanceof ServerboundUseItemPacket packet
+            && mc.player.getItemInHand(packet.hand()).is(Items.ENDER_EYE)) {
             long worldTime = mc.level.getGameTime();
             clientWorldTime = worldTime;
 
