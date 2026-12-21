@@ -493,7 +493,6 @@ public class LocateCommand extends Command {
             return;
         }
 
-        // Use the trajectory matcher for the primary result.
         List<StrongholdLocator.TrajectoryPrediction> trajectoryPredictions = StrongholdLocator.predictFromTrajectory(
             eyeStart.x,
             eyeStart.z,
