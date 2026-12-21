@@ -428,13 +428,11 @@ public class Scaffold extends Module {
                 Vec3 velocity = mc.player.getDeltaMovement();
                 AABB playerBox = mc.player.getBoundingBox();
                 if (Streams.stream(mc.level.getBlockCollisions(mc.player, playerBox.move(0, 1, 0))).toList().isEmpty()) {
-                    // If there is no block above the player: move the player up, so he can place another block
                     if (whileMoving.get() || !PlayerUtils.isMoving()) {
                         velocity = new Vec3(velocity.x, towerSpeed.get(), velocity.z);
                     }
                     mc.player.setDeltaMovement(velocity);
                 } else {
-                    // If there is a block above the player: move the player down, so he's on top of the placed block
                     mc.player.setDeltaMovement(velocity.x, Math.ceil(mc.player.getY()) - mc.player.getY(), velocity.z);
                     mc.player.setOnGround(true);
                 }
@@ -749,7 +747,6 @@ public class Scaffold extends Module {
     public boolean shouldPreventSneaking() {
         if (mc.player == null || mc.level == null || !scaffolding()) return false;
 
-        // Preserve the original Scaffold behavior outside Powder Snow mode.
         if (!powderSnow.get()) return true;
         if (!hasLeatherBoots()) return false;
 
