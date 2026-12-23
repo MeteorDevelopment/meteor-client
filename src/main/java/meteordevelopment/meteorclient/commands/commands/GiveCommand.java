@@ -5,15 +5,15 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.world.item.ItemStack;
@@ -27,18 +27,18 @@ public class GiveCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
-        builder.then(argument("item", ItemArgument.item(REGISTRY_ACCESS)).executes(context -> {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
+        builder.then(argument("item", ItemArgument.item()).executes(context -> {
             if (!mc.player.getAbilities().instabuild) throw NOT_IN_CREATIVE.create();
 
             ItemStack item = ItemArgument.getItem(context, "item").createItemStack(1);
             giveItem(item);
 
             return SINGLE_SUCCESS;
-        }).then(argument("number", IntegerArgumentType.integer(1, 99)).executes(context -> {
+        }).then(argument("number", IntegerArgument.integer(1, 99)).executes(context -> {
             if (!mc.player.getAbilities().instabuild) throw NOT_IN_CREATIVE.create();
 
-            ItemStack item = ItemArgument.getItem(context, "item").createItemStack(IntegerArgumentType.getInteger(context, "number"));
+            ItemStack item = ItemArgument.getItem(context, "item").createItemStack(IntegerArgument.getInteger(context, "number"));
             giveItem(item);
 
             return SINGLE_SUCCESS;

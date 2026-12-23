@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -74,8 +74,8 @@ public class ContainerInventoryScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         baseX = x + 8;
         baseY = y + 18;
@@ -85,7 +85,7 @@ public class ContainerInventoryScreen extends Screen {
         for (int row = 0; row < containerRows + 4; row++) {
             for (int col = 0; col < 9; col++) {
                 int slotY = row < containerRows ? baseY + row * SLOT_SIZE : playerY + (row - containerRows) * SLOT_SIZE;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_TEXTURE, baseX + col * SLOT_SIZE, slotY, SLOT_SIZE, SLOT_SIZE);
+                graphics.blitSprite(GuiPipeline.TEXTURED, SLOT_TEXTURE, baseX + col * SLOT_SIZE, slotY, SLOT_SIZE, SLOT_SIZE);
             }
         }
 
@@ -124,9 +124,9 @@ public class ContainerInventoryScreen extends Screen {
         graphics.pose().popMatrix();
 
         // drawing the tooltip
-        ItemStack item = getSelectedItem(mouseX, mouseY);
+        ItemStack item = getSelectedItem(graphics.mouseX(), graphics.mouseY());
         if (!item.isEmpty()) {
-            graphics.setTooltipForNextFrame(font, getTooltipFromItem(mc, item), item.getTooltipImage(), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, getTooltipFromItem(mc, item), item.getTooltipImage(), graphics.mouseX(), graphics.mouseY());
         }
     }
 
