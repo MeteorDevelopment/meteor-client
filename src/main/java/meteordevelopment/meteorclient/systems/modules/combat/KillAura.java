@@ -336,12 +336,14 @@ public class KillAura extends Module {
                 if (axeResult.found()) weaponResult = axeResult;
             }
 
-            if (!swapped) {
-                previousSlot = mc.player.getInventory().getSelectedSlot();
-                swapped = true;
-            }
+            if (weaponResult.found()) {
+                if (!swapped) {
+                    previousSlot = mc.player.getInventory().getSelectedSlot();
+                    swapped = true;
+                }
 
-            InvUtils.swap(weaponResult.slot(), false);
+                InvUtils.swap(weaponResult.slot(), false);
+            }
         }
 
         if (!acceptableWeapon(mc.player.getMainHandItem())) {
@@ -350,14 +352,17 @@ public class KillAura extends Module {
         }
 
         attacking = true;
-        if (rotation.get() == RotationMode.Always)
-            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary, Target.Body));
+
         if (pauseOnCombat.get() && PathManagers.get().isPathing() && !wasPathing) {
             PathManagers.get().pause();
             wasPathing = true;
         }
 
-        if (delayCheck()) targets.forEach(this::attack);
+        if (rotation.get() == RotationMode.Always) {
+            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary), 30, this::attackTargets);
+        } else {
+            attackTargets();
+        }
     }
 
     @EventHandler
@@ -457,10 +462,19 @@ public class KillAura extends Module {
         } else return mc.player.getAttackStrengthScale(delay) >= 1;
     }
 
-    private void attack(Entity target) {
-        if (rotation.get() == RotationMode.OnHit)
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+    private void attackTargets() {
+        if (!delayCheck()) return;
 
+        for (Entity target : targets) {
+            if (rotation.get() == RotationMode.OnHit) {
+                Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target), 30, () -> attack(target));
+            } else {
+                attack(target);
+            }
+        }
+    }
+
+    private void attack(Entity target) {
         mc.gameMode.attack(mc.player, target);
         SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
 
@@ -468,7 +482,7 @@ public class KillAura extends Module {
     }
 
     private boolean acceptableWeapon(ItemStack stack) {
-        if (shouldShieldBreak()) return stack.is(ItemTags.AXES);
+        if (shouldShieldBreak() && stack.is(ItemTags.AXES)) return true;
         if (attackWhenHolding.get() == AttackItems.All) return true;
 
         if (weapons.get().contains(Items.DIAMOND_SWORD) && stack.is(ItemTags.SWORDS)) return true;
