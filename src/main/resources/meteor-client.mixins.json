@@ -178,6 +178,7 @@
     "ResourceLoadStateTrackerAccessor",
     "ScreenEffectRendererMixin",
     "ScreenMixin",
+    "ServerGamePacketListenerImplMixin",
     "ServerboundMovePlayerPacketAccessor",
     "ServerboundMovePlayerPacketMixin",
     "ServerPlayerMixin",
