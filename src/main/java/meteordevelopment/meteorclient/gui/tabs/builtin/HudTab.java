@@ -18,6 +18,8 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import org.jspecify.annotations.NonNull;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -38,6 +40,8 @@ public class HudTab extends Tab {
 
     public static class HudScreen extends WindowTabScreen {
         private WContainer settingsContainer;
+        private WCheckbox activeCheckbox;
+        private boolean activeCheckboxPressed;
         private final Hud hud;
 
         public HudScreen(GuiTheme theme, Tab tab) {
@@ -66,8 +70,8 @@ public class HudTab extends Tab {
             WHorizontalList bottom = add(theme.horizontalList()).expandX().widget();
 
             bottom.add(theme.label("Active: "));
-            WCheckbox active = bottom.add(theme.checkbox(hud.active)).expandCellX().widget();
-            active.action = () -> hud.active = active.checked;
+            activeCheckbox = bottom.add(theme.checkbox(hud.active)).expandCellX().widget();
+            activeCheckbox.action = () -> hud.active = activeCheckbox.checked;
 
             WButton resetSettings = bottom.add(theme.button(GuiRenderer.RESET)).widget();
             resetSettings.action = hud.settings::reset;
@@ -75,9 +79,37 @@ public class HudTab extends Tab {
         }
 
         @Override
+        public boolean mouseClicked(@NonNull MouseButtonEvent click, boolean doubled) {
+            double scale = mc.getWindow().getGuiScale();
+            double mouseX = click.x() * scale;
+            double mouseY = click.y() * scale;
+
+            if (activeCheckbox.isOver(mouseX, mouseY)) {
+                activeCheckbox.mouseOver = true;
+                activeCheckboxPressed = activeCheckbox.mouseClicked(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), doubled);
+                if (activeCheckboxPressed) return true;
+            }
+
+            return super.mouseClicked(click, doubled);
+        }
+
+        @Override
+        public boolean mouseReleased(@NonNull MouseButtonEvent click) {
+            if (activeCheckboxPressed) {
+                activeCheckboxPressed = false;
+                double scale = mc.getWindow().getGuiScale();
+                activeCheckbox.mouseReleased(new MouseButtonEvent(click.x() * scale, click.y() * scale, click.buttonInfo()));
+                return true;
+            }
+
+            return super.mouseReleased(click);
+        }
+
+        @Override
         public void tick() {
             super.tick();
 
+            activeCheckbox.checked = hud.active;
             hud.settings.tick(settingsContainer, theme);
         }
 

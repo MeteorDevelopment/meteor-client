@@ -183,14 +183,14 @@ public abstract class WContainer extends WWidget {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY, double lastMouseX, double lastMouseY) {
+        super.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
+
         try {
             for (Cell<?> cell : cells) {
                 if (propagateEvents(cell.widget())) cell.widget().mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
             }
         } catch (ConcurrentModificationException _) {
         }
-
-        super.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
     }
 
     @Override
