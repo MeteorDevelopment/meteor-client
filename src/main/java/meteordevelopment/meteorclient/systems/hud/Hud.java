@@ -18,6 +18,7 @@ import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.nbt.CompoundTag;
@@ -100,6 +101,10 @@ public class Hud extends System<Hud> implements Iterable<HudElement> {
         .name("bind")
         .defaultValue(Keybind.none())
         .action(() -> active = !active)
+        .onBindChanged(bind -> {
+            if (bind.isSet()) ChatUtils.infoPrefix("HUD", "Bound to (highlight)%s(default).", bind);
+            else ChatUtils.infoPrefix("HUD", "Removed bind.");
+        })
         .build()
     );
 

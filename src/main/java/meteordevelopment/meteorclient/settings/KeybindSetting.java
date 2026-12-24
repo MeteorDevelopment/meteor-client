@@ -20,27 +20,39 @@ import java.util.function.Consumer;
 
 public class KeybindSetting extends Setting<Keybind> {
     private final Runnable action;
+    private final Consumer<Keybind> onBindChanged;
     public WKeybind widget;
 
-    public KeybindSetting(String name, String description, Keybind defaultValue, Consumer<Keybind> onChanged, Consumer<Setting<Keybind>> onModuleActivated, IVisible visible, Runnable action) {
+    public KeybindSetting(String name, String description, Keybind defaultValue, Consumer<Keybind> onChanged, Consumer<Setting<Keybind>> onModuleActivated, IVisible visible, Runnable action, Consumer<Keybind> onBindChanged) {
         super(name, description, defaultValue, onChanged, onModuleActivated, visible);
 
         this.action = action;
+        this.onBindChanged = onBindChanged;
         MeteorClient.EVENT_BUS.subscribe(this);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onKeyBinding(KeyInputEvent event) {
         if (widget == null) return;
-        if (event.action == KeyAction.Press && event.key() == InputConstants.KEY_ESCAPE && widget.onClear()) event.cancel();
-        else if (event.action == KeyAction.Release && widget.onAction(true, event.key(), event.modifiers()))
+        if (event.action == KeyAction.Press && event.key() == InputConstants.KEY_ESCAPE && widget.onClear()) {
             event.cancel();
+            callOnBindChanged();
+        } else if (event.action == KeyAction.Release && widget.onAction(true, event.key(), event.modifiers())) {
+            event.cancel();
+            callOnBindChanged();
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onMouseClickBinding(MouseClickEvent event) {
-        if (event.action == KeyAction.Press && widget != null && widget.onAction(false, event.button(), 0))
+        if (event.action == KeyAction.Press && widget != null && widget.onAction(false, event.button(), 0)) {
             event.cancel();
+            callOnBindChanged();
+        }
+    }
+
+    private void callOnBindChanged() {
+        if (onBindChanged != null) onBindChanged.accept(get());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -95,6 +107,7 @@ public class KeybindSetting extends Setting<Keybind> {
 
     public static class Builder extends SettingBuilder<Builder, Keybind, KeybindSetting> {
         private Runnable action;
+        private Consumer<Keybind> onBindChanged;
 
         public Builder() {
             super(Keybind.none());
@@ -105,9 +118,15 @@ public class KeybindSetting extends Setting<Keybind> {
             return this;
         }
 
+        /** Called only when the user sets or clears the bind in the GUI, not when it is loaded or reset. */
+        public Builder onBindChanged(Consumer<Keybind> onBindChanged) {
+            this.onBindChanged = onBindChanged;
+            return this;
+        }
+
         @Override
         public KeybindSetting build() {
-            return new KeybindSetting(name, description, defaultValue, onChanged, onModuleActivated, visible, action);
+            return new KeybindSetting(name, description, defaultValue, onChanged, onModuleActivated, visible, action, onBindChanged);
         }
     }
 }
