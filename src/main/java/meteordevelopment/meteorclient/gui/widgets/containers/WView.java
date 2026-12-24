@@ -37,7 +37,7 @@ public abstract class WView extends WVerticalList {
         maxHeight = Math.round(Utils.getWindowHeight() - theme.scale(128));
 
         if (height > maxHeight) {
-            actualHeight = height;
+            actualHeight = Math.round(height);
             height = maxHeight;
             canScroll = true;
 
@@ -48,7 +48,7 @@ public abstract class WView extends WVerticalList {
 
             if (couldScroll) moveAfterPositionWidgets = true;
         } else {
-            actualHeight = height;
+            actualHeight = Math.round(height);
             scroll = 0;
             targetScroll = 0;
         }
