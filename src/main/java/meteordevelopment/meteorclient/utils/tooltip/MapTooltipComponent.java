@@ -9,8 +9,8 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.MapItem;
@@ -52,7 +52,7 @@ public class MapTooltipComponent implements ClientTooltipComponent, MeteorToolti
 
         // Background
         int size = (int) ((128 + 16) * scale);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_MAP_BACKGROUND, x, y, 0, 0, size, size, size, size);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE_MAP_BACKGROUND, x, y, 0, 0, size, size, size, size);
 
         // Contents
         MapItemSavedData mapState = MapItem.getSavedData(new MapId(mapId), mc.level);

@@ -475,7 +475,7 @@ public class CrystalAura extends Module {
         .name("smoothness")
         .description("How smoothly the render should move around.")
         .defaultValue(10)
-        .min(0)
+        .min(1)
         .sliderMax(20)
         .visible(() -> renderMode.get() == RenderMode.Smooth)
         .build()
@@ -1205,11 +1205,12 @@ public class CrystalAura extends Module {
         for (Entity entity : mc.level.entitiesForRendering()) {
             // Ignore non-living
             if (!(entity instanceof LivingEntity livingEntity)) continue;
+            if (livingEntity.isDeadOrDying() || !livingEntity.isAlive()) continue;
 
             // Player
             if (livingEntity instanceof Player player) {
                 if (player.getAbilities().instabuild || livingEntity == mc.player) continue;
-                if (!player.isAlive() || !Friends.get().shouldAttack(player)) continue;
+                if (!Friends.get().shouldAttack(player)) continue;
 
                 if (ignoreNakeds.get()) {
                     if (player.getOffhandItem().isEmpty()

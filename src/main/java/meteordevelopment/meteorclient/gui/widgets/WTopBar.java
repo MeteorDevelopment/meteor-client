@@ -53,11 +53,14 @@ public abstract class WTopBar extends WHorizontalList {
             Screen screen = mc.gui.screen();
 
             if (!(screen instanceof TabScreen tabScreen) || tabScreen.tab != tab) {
-                double mouseX = mc.mouseHandler.xpos();
-                double mouseY = mc.mouseHandler.ypos();
+                var window = mc.getWindow();
+                double scaleX = window.getScreenWidth() / (double) window.getGuiScaledWidth();
+                double scaleY = window.getScreenHeight() / (double) window.getGuiScaledHeight();
+                double mouseX = mc.mouseHandler.getScaledXPos(window) * scaleX;
+                double mouseY = mc.mouseHandler.getScaledYPos(window) * scaleY;
 
                 tab.openScreen(theme);
-                SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) mouseX, (float) mouseY);
+                SDLMouse.SDL_WarpMouseInWindow(window.handle(), (float) mouseX, (float) mouseY);
             }
         }
 

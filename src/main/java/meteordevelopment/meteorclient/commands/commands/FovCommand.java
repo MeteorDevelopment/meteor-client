@@ -5,11 +5,11 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.mixininterface.IOptionInstance;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 public class FovCommand extends Command {
     public FovCommand() {
@@ -17,8 +17,8 @@ public class FovCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
-        builder.then(argument("fov", IntegerArgumentType.integer(1, 180)).executes(context -> {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
+        builder.then(argument("fov", IntegerArgument.integer(1, 180)).executes(context -> {
             ((IOptionInstance) (Object) mc.options.fov()).meteor$set(context.getArgument("fov", Integer.class));
             return SINGLE_SUCCESS;
         }));
