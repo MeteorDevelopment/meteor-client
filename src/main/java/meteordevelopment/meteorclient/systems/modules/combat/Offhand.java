@@ -159,7 +159,7 @@ public class Offhand extends Module {
             // Calculates Damage from Falling, Explosions + Elyta
             locked = (low || ely);
 
-            if (locked && mc.player.getMainHandItem().getItem() != Items.TOTEM_OF_UNDYING) {
+            if (locked && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
                 InvUtils.move().from(result.slot()).toOffhand();
             }
 

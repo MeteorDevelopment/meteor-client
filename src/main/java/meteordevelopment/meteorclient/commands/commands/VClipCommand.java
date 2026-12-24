@@ -5,10 +5,10 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.DoubleArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 
@@ -18,8 +18,8 @@ public class VClipCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
-        builder.then(argument("blocks", DoubleArgumentType.doubleArg()).executes(context -> {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
+        builder.then(argument("blocks", DoubleArgument.doubleArg()).executes(context -> {
 
             double blocks = context.getArgument("blocks", Double.class);
 

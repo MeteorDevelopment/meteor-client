@@ -229,9 +229,9 @@ public class Jesus extends Module {
     private void onCanWalkOnFluid(CanWalkOnFluidEvent event) {
         if (mc.player != null && mc.player.isSwimming()) return;
 
-        if ((event.fluidState.getType() == Fluids.WATER || event.fluidState.getType() == Fluids.FLOWING_WATER) && waterShouldBeSolid()) {
+        if ((event.fluidState.getType() == Fluids.WATER) && waterShouldBeSolid()) {
             event.walkOnFluid = true;
-        } else if ((event.fluidState.getType() == Fluids.LAVA || event.fluidState.getType() == Fluids.FLOWING_LAVA) && lavaShouldBeSolid()) {
+        } else if ((event.fluidState.getType() == Fluids.LAVA) && lavaShouldBeSolid()) {
             event.walkOnFluid = true;
         }
     }

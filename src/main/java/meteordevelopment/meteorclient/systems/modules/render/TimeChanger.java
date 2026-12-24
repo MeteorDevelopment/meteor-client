@@ -13,8 +13,10 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.world.clock.WorldClock;
 
 import java.util.Map;
 
@@ -52,14 +54,16 @@ public class TimeChanger extends Module {
 
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof ClientboundSetTimePacket packet) {
+        if (event.packet instanceof ClientboundSetTimePacket(
+            long gameTime, Map<Holder<WorldClock>, ClockNetworkState> clockUpdates
+        )) {
             if (mc.level == null) return;
 
             mc.execute(() -> {
                 if (mc.level != null) {
-                    mc.level.setTimeFromServer(packet.gameTime());
+                    mc.level.setTimeFromServer(gameTime);
                     mc.level.dimensionType().defaultClock().ifPresent(clock -> {
-                        ClockNetworkState state = packet.clockUpdates().get(clock);
+                        ClockNetworkState state = clockUpdates.get(clock);
                         if (state != null) oldTime = state.totalTicks();
                     });
                 }
