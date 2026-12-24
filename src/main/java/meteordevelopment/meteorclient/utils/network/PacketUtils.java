@@ -216,7 +216,6 @@ public class PacketUtils {
         builder.put("ClientboundClearTitlesPacket", GamePacketTypes.CLIENTBOUND_CLEAR_TITLES);
         builder.put("ClientboundCodeOfConductPacket", ConfigurationPacketTypes.CLIENTBOUND_CODE_OF_CONDUCT);
         builder.put("ClientboundCommandSuggestionsPacket", GamePacketTypes.CLIENTBOUND_COMMAND_SUGGESTIONS);
-        builder.put("ClientboundCommandsPacket", GamePacketTypes.CLIENTBOUND_COMMANDS);
         builder.put("ClientboundContainerClosePacket", GamePacketTypes.CLIENTBOUND_CONTAINER_CLOSE);
         builder.put("ClientboundContainerSetContentPacket", GamePacketTypes.CLIENTBOUND_CONTAINER_SET_CONTENT);
         builder.put("ClientboundContainerSetDataPacket", GamePacketTypes.CLIENTBOUND_CONTAINER_SET_DATA);
@@ -244,7 +243,6 @@ public class PacketUtils {
         builder.put("ClientboundGameEventPacket", GamePacketTypes.CLIENTBOUND_GAME_EVENT);
         builder.put("ClientboundGameRuleValuesPacket", GamePacketTypes.CLIENTBOUND_GAME_RULE_VALUES);
         builder.put("ClientboundGameTestHighlightPosPacket", GamePacketTypes.CLIENTBOUND_GAME_TEST_HIGHLIGHT_POS);
-        builder.put("ClientboundHelloPacket", LoginPacketTypes.CLIENTBOUND_HELLO);
         builder.put("ClientboundHurtAnimationPacket", GamePacketTypes.CLIENTBOUND_HURT_ANIMATION);
         builder.put("ClientboundInitializeBorderPacket", GamePacketTypes.CLIENTBOUND_INITIALIZE_BORDER);
         builder.put("ClientboundKeepAlivePacket", CommonPacketTypes.CLIENTBOUND_KEEP_ALIVE);
@@ -252,7 +250,6 @@ public class PacketUtils {
         builder.put("ClientboundLevelEventPacket", GamePacketTypes.CLIENTBOUND_LEVEL_EVENT);
         builder.put("ClientboundLevelParticlesPacket", GamePacketTypes.CLIENTBOUND_LEVEL_PARTICLES);
         builder.put("ClientboundLightUpdatePacket", GamePacketTypes.CLIENTBOUND_LIGHT_UPDATE);
-        builder.put("ClientboundLoginCompressionPacket", LoginPacketTypes.CLIENTBOUND_LOGIN_COMPRESSION);
         builder.put("ClientboundLoginDisconnectPacket", LoginPacketTypes.CLIENTBOUND_LOGIN_DISCONNECT);
         builder.put("ClientboundLoginFinishedPacket", LoginPacketTypes.CLIENTBOUND_LOGIN_FINISHED);
         builder.put("ClientboundLoginPacket", GamePacketTypes.CLIENTBOUND_LOGIN);

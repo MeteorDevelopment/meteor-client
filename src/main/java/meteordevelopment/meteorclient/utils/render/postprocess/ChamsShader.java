@@ -101,7 +101,7 @@ public class ChamsShader extends EntityShader {
         )));
 
         if (chams.isShader() && chams.shader.get() == Chams.Shader.Image && IMAGE_TEX != null) {
-            renderer.sampler("u_TextureI", IMAGE_TEX.getTextureView(), IMAGE_TEX.getSampler());
+            renderer.sampler("u_TextureI", IMAGE_TEX);
         }
     }
 

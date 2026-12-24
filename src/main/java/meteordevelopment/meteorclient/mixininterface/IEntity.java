@@ -5,10 +5,7 @@
 
 package meteordevelopment.meteorclient.mixininterface;
 
-public interface IClientboundExplodePacket {
-    void meteor$setVelocityX(float velocity);
-
-    void meteor$setVelocityY(float velocity);
-
-    void meteor$setVelocityZ(float velocity);
+public interface IEntity {
+    boolean meteor$isInWater();
+    void meteor$setInWater(boolean inWater);
 }

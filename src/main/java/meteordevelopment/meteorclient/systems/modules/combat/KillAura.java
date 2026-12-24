@@ -15,16 +15,11 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.entity.*;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
-import meteordevelopment.meteorclient.utils.player.FindItemResult;
-import meteordevelopment.meteorclient.utils.player.InvUtils;
-import meteordevelopment.meteorclient.utils.player.PlayerUtils;
-import meteordevelopment.meteorclient.utils.player.Rotations;
-import meteordevelopment.meteorclient.utils.player.SwingMode;
+import meteordevelopment.meteorclient.utils.player.*;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.frog.Frog;
@@ -352,14 +347,17 @@ public class KillAura extends Module {
         }
 
         attacking = true;
-        if (rotation.get() == RotationMode.Always)
-            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary, Target.Body));
+
         if (pauseOnCombat.get() && PathManagers.get().isPathing() && !wasPathing) {
             PathManagers.get().pause();
             wasPathing = true;
         }
 
-        if (delayCheck()) targets.forEach(this::attack);
+        if (rotation.get() == RotationMode.Always) {
+            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary), 30, this::attackTargets);
+        } else {
+            attackTargets();
+        }
     }
 
     @EventHandler
@@ -402,9 +400,9 @@ public class KillAura extends Module {
 
         AABB hitbox = entity.getBoundingBox();
         if (!PlayerUtils.isWithin(
-            Mth.clamp(mc.player.getX(), hitbox.minX, hitbox.maxX),
-            Mth.clamp(mc.player.getY(), hitbox.minY, hitbox.maxY),
-            Mth.clamp(mc.player.getZ(), hitbox.minZ, hitbox.maxZ),
+            Math.clamp(mc.player.getX(), hitbox.minX, hitbox.maxX),
+            Math.clamp(mc.player.getY(), hitbox.minY, hitbox.maxY),
+            Math.clamp(mc.player.getZ(), hitbox.minZ, hitbox.maxZ),
             range.get()
         )) return false;
 
@@ -459,10 +457,19 @@ public class KillAura extends Module {
         } else return mc.player.getAttackStrengthScale(delay) >= 1;
     }
 
-    private void attack(Entity target) {
-        if (rotation.get() == RotationMode.OnHit)
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+    private void attackTargets() {
+        if (!delayCheck()) return;
 
+        for (Entity target : targets) {
+            if (rotation.get() == RotationMode.OnHit) {
+                Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target), 30, () -> attack(target));
+            } else {
+                attack(target);
+            }
+        }
+    }
+
+    private void attack(Entity target) {
         mc.gameMode.attack(mc.player, target);
         SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
 

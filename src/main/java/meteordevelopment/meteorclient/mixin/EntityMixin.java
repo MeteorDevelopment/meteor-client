@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.events.entity.EntityMoveEvent;
 import meteordevelopment.meteorclient.events.entity.player.JumpVelocityMultiplierEvent;
 import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.mixininterface.ICamera;
+import meteordevelopment.meteorclient.mixininterface.IEntity;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.combat.Hitboxes;
 import meteordevelopment.meteorclient.systems.modules.movement.*;
@@ -23,6 +24,7 @@ import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.systems.modules.world.HighwayBuilder;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
+import meteordevelopment.meteorclient.utils.player.Rotations;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -42,9 +45,33 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 @Mixin(Entity.class)
-public abstract class EntityMixin {
-    @Inject(method = {"isInWater", "isInLava"}, at = @At("HEAD"), cancellable = true)
-    private void onIsInFluid(CallbackInfoReturnable<Boolean> cir) {
+public abstract class EntityMixin implements IEntity {
+    @Unique
+    private boolean meteor$inWater;
+
+    @Override
+    public boolean meteor$isInWater() {
+        return meteor$inWater;
+    }
+
+    @Override
+    public void meteor$setInWater(boolean inWater) {
+        meteor$inWater = inWater;
+    }
+
+    @Inject(method = "isInWater", at = @At("HEAD"), cancellable = true)
+    private void onIsInWater(CallbackInfoReturnable<Boolean> cir) {
+        if (meteor$inWater) cir.setReturnValue(true);
+
+        if ((Object) this != mc.player) return;
+
+        Flight flight = Modules.get().get(Flight.class);
+        NoSlow noSlow = Modules.get().get(NoSlow.class);
+        if (flight.isActive() || noSlow.fluidDrag()) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "isInLava", at = @At("HEAD"), cancellable = true)
+    private void onIsInLava(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this != mc.player) return;
 
         Flight flight = Modules.get().get(Flight.class);
@@ -62,8 +89,9 @@ public abstract class EntityMixin {
         }
     }
 
-    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isUnderWater()Z"))
-    private boolean isSubmergedInWater(boolean submerged) {
+    // targeting isSprinting() because it appears in both branches and is simpler than targeting the in fluid calls individually
+    @ModifyExpressionValue(method = "updateSwimming", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isSprinting()Z"))
+    private boolean updateSwimming$sprinting(boolean submerged) {
         if ((Object) this != mc.player) return submerged;
 
         if (Modules.get().get(NoSlow.class).fluidDrag()) return false;
@@ -105,6 +133,12 @@ public abstract class EntityMixin {
         } else {
             MeteorClient.EVENT_BUS.post(EntityMoveEvent.get((Entity) (Object) this, delta));
         }
+    }
+
+    @ModifyExpressionValue(method = "moveRelative", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getYRot()F"))
+    private float fixMovementYaw(float original) {
+        if ((Object) this == mc.player && Rotations.shouldCorrectMovement()) return Rotations.serverYaw;
+        return original;
     }
 
     @ModifyExpressionValue(method = "getBlockSpeedFactor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"))
