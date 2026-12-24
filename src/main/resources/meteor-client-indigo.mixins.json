@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "meteordevelopment.meteorclient.MixinPlugin",
   "client": [
-    "AltModelBlockRendererImplMixin"
+    "AltModelBlockRendererImplAccessor",
+    "AltModelBlockRendererImplMixin",
+    "TerrainAltModelBlockRendererImplMixin"
   ],
   "injectors": {
     "defaultRequire": 1

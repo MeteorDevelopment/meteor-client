@@ -5,11 +5,11 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
+import net.minecraft.commands.arguments.FloatArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.DirectionArgumentType;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
@@ -19,7 +19,7 @@ public class RotationCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder
             .then(literal("set")
                 .then(argument("direction", DirectionArgumentType.create())
@@ -29,13 +29,13 @@ public class RotationCommand extends Command {
 
                         return SINGLE_SUCCESS;
                     }))
-                .then(argument("pitch", FloatArgumentType.floatArg(-90, 90))
+                .then(argument("pitch", FloatArgument.floatArg(-90, 90))
                     .executes(context -> {
                         mc.player.setXRot(context.getArgument("pitch", Float.class));
 
                         return SINGLE_SUCCESS;
                     })
-                    .then(argument("yaw", FloatArgumentType.floatArg(-180, 180))
+                    .then(argument("yaw", FloatArgument.floatArg(-180, 180))
                         .executes(context -> {
                             mc.player.setXRot(context.getArgument("pitch", Float.class));
                             mc.player.setYRot(context.getArgument("yaw", Float.class));
@@ -46,14 +46,14 @@ public class RotationCommand extends Command {
                 )
             )
             .then(literal("add")
-                .then(argument("pitch", FloatArgumentType.floatArg(-90, 90))
+                .then(argument("pitch", FloatArgument.floatArg(-90, 90))
                     .executes(context -> {
                         float pitch = mc.player.getXRot() + context.getArgument("pitch", Float.class);
                         mc.player.setXRot(pitch >= 0 ? Math.min(pitch, 90) : Math.max(pitch, -90));
 
                         return SINGLE_SUCCESS;
                     })
-                    .then(argument("yaw", FloatArgumentType.floatArg(-180, 180))
+                    .then(argument("yaw", FloatArgument.floatArg(-180, 180))
                         .executes(context -> {
                             float pitch = mc.player.getXRot() + context.getArgument("pitch", Float.class);
                             mc.player.setXRot(pitch >= 0 ? Math.min(pitch, 90) : Math.max(pitch, -90));

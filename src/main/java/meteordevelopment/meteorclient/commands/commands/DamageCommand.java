@@ -5,14 +5,14 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.movement.NoFall;
 import meteordevelopment.meteorclient.systems.modules.player.AntiHunger;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.Vec3;
@@ -25,9 +25,9 @@ public class DamageCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
-        builder.then(argument("damage", IntegerArgumentType.integer(1, 7)).executes(context -> {
-            int amount = IntegerArgumentType.getInteger(context, "damage");
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
+        builder.then(argument("damage", IntegerArgument.integer(1, 7)).executes(context -> {
+            int amount = IntegerArgument.getInteger(context, "damage");
 
             if (mc.player.getAbilities().invulnerable) {
                 throw INVULNERABLE.create();

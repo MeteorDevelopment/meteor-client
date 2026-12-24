@@ -31,15 +31,15 @@ public abstract class GuiMixin {
     private Minecraft minecraft;
 
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
-    private void meteor$onSetScreen(Screen screen, CallbackInfo ci) {
-        if (screen instanceof WidgetScreen) {
-            screen.mouseMoved(
+    private void meteor$onSetScreen(Screen newScreen, CallbackInfo ci) {
+        if (newScreen instanceof WidgetScreen) {
+            newScreen.mouseMoved(
                 minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()),
                 minecraft.mouseHandler.getScaledYPos(minecraft.getWindow())
             );
         }
 
-        OpenScreenEvent event = OpenScreenEvent.get(screen);
+        OpenScreenEvent event = OpenScreenEvent.get(newScreen);
         MeteorClient.EVENT_BUS.post(event);
 
         if (event.isCancelled()) ci.cancel();
