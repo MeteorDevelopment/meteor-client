@@ -34,7 +34,7 @@ public abstract class WView extends WVerticalList {
 
         super.onCalculateSize();
 
-        maxHeight = Utils.getWindowHeight() - theme.scale(128);
+        maxHeight = Math.round(Utils.getWindowHeight() - theme.scale(128));
 
         if (height > maxHeight) {
             actualHeight = height;
