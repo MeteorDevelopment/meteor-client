@@ -27,17 +27,14 @@ public abstract class WView extends WVerticalList {
     protected boolean handleMouseOver;
 
     @Override
-    public void init() {
-        maxHeight = Utils.getWindowHeight() - theme.scale(128);
-    }
-
-    @Override
     protected void onCalculateSize() {
         boolean couldScroll = canScroll;
         canScroll = false;
         widthRemove = 0;
 
         super.onCalculateSize();
+
+        maxHeight = Utils.getWindowHeight() - theme.scale(128);
 
         if (height > maxHeight) {
             actualHeight = height;
