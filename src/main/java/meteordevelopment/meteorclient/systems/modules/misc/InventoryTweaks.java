@@ -175,7 +175,7 @@ public class InventoryTweaks extends Module {
     public final Setting<List<MenuType<?>>> stealScreens = sgStealDump.add(new ScreenHandlerListSetting.Builder()
         .name("steal-screens")
         .description("Select the screens to display buttons and auto steal.")
-        .defaultValue(List.of(MenuType.GENERIC_9x3, MenuType.GENERIC_9x6))
+        .defaultValue(List.of(MenuType.GENERIC_9x3, MenuType.GENERIC_9x6, MenuType.SHULKER_BOX))
         .build()
     );
 
