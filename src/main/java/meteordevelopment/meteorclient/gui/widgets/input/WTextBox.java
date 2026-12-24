@@ -18,7 +18,6 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 import org.apache.commons.lang3.SystemUtils;
 
 import java.lang.reflect.InvocationTargetException;
@@ -661,7 +660,7 @@ public abstract class WTextBox extends WWidget {
             textStart += cursor - (textStart + maxTextWidth());
         }
 
-        textStart = Mth.clamp(textStart, 0, Math.max(textWidth() - maxTextWidth(), 0));
+        textStart = Math.clamp(textStart, 0, Math.max(textWidth() - maxTextWidth(), 0));
 
         onCursorChanged();
 
@@ -718,7 +717,7 @@ public abstract class WTextBox extends WWidget {
     public void set(String text) {
         this.text = text;
 
-        cursor = Mth.clamp(cursor, 0, text.length());
+        cursor = Math.clamp(cursor, 0, text.length());
         selectionStart = cursor;
         selectionEnd = cursor;
 
