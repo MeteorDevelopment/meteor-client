@@ -67,8 +67,15 @@ public class ServerSpoof extends Module {
     private final Setting<List<String>> channels = sgGeneral.add(new StringListSetting.Builder()
         .name("channels")
         .description("If the channel contains the keyword, this outgoing channel will be blocked.")
-        .defaultValue("fabric", "minecraft:register")
+        .defaultValue("fabric", "minecraft:register", "minecraft:unregister", "c:register", "c:version")
         .visible(blockChannels::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stripKnownPacks = sgGeneral.add(new BoolSetting.Builder()
+        .name("strip-known-packs")
+        .description("Only acknowledge vanilla known packs during configuration to avoid disclosing installed mods.")
+        .defaultValue(true)
         .build()
     );
 
@@ -83,7 +90,7 @@ public class ServerSpoof extends Module {
 
     @EventHandler
     private void onPacketSend(PacketEvent.Send event) {
-        if (!isActive()) return;
+        if (!isActive() || event.connection.isMemoryConnection()) return;
 
         if (event.packet instanceof ServerboundCustomPayloadPacket(CustomPacketPayload payload)) {
             Identifier id = payload.type().id();
@@ -155,6 +162,10 @@ public class ServerSpoof extends Module {
 
         info(msg);
         msg = null;
+    }
+
+    public boolean shouldStripKnownPacks() {
+        return isActive() && stripKnownPacks.get();
     }
 
     private static URL getParsedResourcePackUrl(String url) {
