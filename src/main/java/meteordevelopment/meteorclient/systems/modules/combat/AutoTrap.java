@@ -221,7 +221,7 @@ public class AutoTrap extends Module {
             for (BlockPos placePosition : placePositions) {
                 if (placedCount >= blocksPerTick.get()) continue;
 
-                if (BlockUtils.place(placePosition, block, rotate.get(), 50, true)) {
+                if (BlockUtils.placeGcd(placePosition, block, rotate.get(), 50, true, true)) {
                     placed = true;
                     placedCount++;
                 }
