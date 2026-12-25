@@ -17,6 +17,7 @@ import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
+import meteordevelopment.meteorclient.utils.player.PredictionUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockIterator;
@@ -387,12 +388,10 @@ public class HoleFiller extends Module {
     private boolean isCloseToHolePos(Player target, BlockPos blockPos) {
         Vec3 pos = target.position();
 
-        // Prediction mode via target's movement delta
+        // Predict both grounded and airborne movement through the shared utility.
         if (predictMovement.get()) {
-            double dx = target.getX() - target.xo;
-            double dy = target.getY() - target.yo;
-            double dz = target.getZ() - target.zo;
-            pos = pos.add(dx * ticksToPredict.get(), dy * ticksToPredict.get(), dz * ticksToPredict.get());
+            int ticks = (int) Math.round(ticksToPredict.get());
+            if (ticks > 0) pos = PredictionUtils.predictPosition(target, ticks);
         }
 
         double i = pos.x - (blockPos.getX() + 0.5);
