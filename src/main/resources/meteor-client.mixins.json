@@ -175,6 +175,7 @@
     "RenderPipelineMixin",
     "RenderTickCounterDynamicMixin",
     "RenderTypeAccessor",
+    "ResolvableProfileDynamicMixin",
     "ResourceLoadStateTrackerAccessor",
     "ScreenEffectRendererMixin",
     "ScreenMixin",
