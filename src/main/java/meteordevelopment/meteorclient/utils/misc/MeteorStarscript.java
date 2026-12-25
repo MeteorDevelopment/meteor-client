@@ -42,6 +42,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -625,7 +626,10 @@ public class MeteorStarscript {
     }
 
     public static Value wrap(BlockPos blockPos, BlockState blockState) {
-        return Value.map(new ValueMap()
+        ValueMap properties = new ValueMap();
+        blockState.getValues().forEach(entry -> properties.set(entry.property().getName(), wrapPropertyValue(entry.property(), entry.value())));
+
+        ValueMap block = new ValueMap()
             .set("_toString", Value.string(Names.get(blockState.getBlock())))
             .set("id", Value.string(BuiltInRegistries.BLOCK.getKey(blockState.getBlock()).toString()))
             .set("pos", Value.map(new ValueMap()
@@ -634,7 +638,26 @@ public class MeteorStarscript {
                 .set("y", Value.number(blockPos.getY()))
                 .set("z", Value.number(blockPos.getZ()))
             ))
-        );
+            .set("state", Value.map(properties));
+
+        if (mc.level != null) {
+            var blockEntity = mc.level.getBlockEntity(blockPos);
+            if (blockEntity != null) {
+                block.set("nbt", () -> {
+                    if (mc.level == null || mc.level.getBlockEntity(blockPos) != blockEntity) return Value.null_();
+                    return Value.string(blockEntity.saveWithFullMetadata(mc.level.registryAccess()).toString());
+                });
+            }
+        }
+
+        return Value.map(block);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Value wrapPropertyValue(Property property, Comparable value) {
+        if (value instanceof Boolean bool) return Value.bool(bool);
+        if (value instanceof Number number) return Value.number(number.doubleValue());
+        return Value.string(property.getName(value));
     }
 
     public static Value wrap(Entity entity) {
