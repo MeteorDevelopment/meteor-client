@@ -164,13 +164,10 @@ public abstract class WView extends WVerticalList {
 
     @Override
     protected boolean propagateEvents(WWidget widget) {
-        if (widget.isFocused()) return true;
-
-        // Propagate to any visible view, to allow inputs even when not hovered
-        if (widget instanceof WView) return isWidgetInView(widget);
-
-        // Propagate to any visible widget while the view is hovered
-        return mouseOver && isWidgetInView(widget);
+        // Focused widgets and anything still inside the view get the event.
+        // Gating on this view's mouseOver dropped clicks on rows the view hitbox
+        // missed, including the HUD Active checkbox.
+        return widget.isFocused() || isWidgetInView(widget);
     }
 
     protected double handleWidth() {

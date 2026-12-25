@@ -125,38 +125,45 @@ public abstract class WidgetScreen extends Screen {
     public boolean mouseClicked(@NonNull MouseButtonEvent click, boolean doubled) {
         if (locked) return false;
 
-        double mouseX = click.x();
-        double mouseY = click.y();
-        double s = mc.getWindow().getGuiScale();
+        MouseButtonEvent guiClick = toGuiEvent(click);
+        refreshHover(guiClick);
+        return root.mouseClicked(guiClick, doubled);
+    }
 
-        mouseX *= s;
-        mouseY *= s;
+    /**
+     * Screen-space click converted into the GUI pixel space widgets use.
+     */
+    protected MouseButtonEvent toGuiEvent(MouseButtonEvent click) {
+        double scale = mc.getWindow().getGuiScale();
+        return new MouseButtonEvent(click.x() * scale, click.y() * scale, click.buttonInfo());
+    }
 
-        // Unfocus all text boxes that are not under the mouse cursor
+    /**
+     * WPressable ignores a click unless {@code mouseOver} is already set. Refresh it
+     * from the click position so a checkbox is not stuck gray from the previous move.
+     */
+    protected void refreshHover(MouseButtonEvent guiClick) {
+        root.mouseMoved(guiClick.x(), guiClick.y(), lastMouseX, lastMouseY);
+        lastMouseX = guiClick.x();
+        lastMouseY = guiClick.y();
+
         loopWidgets(root, widget -> {
             if (widget instanceof WTextBox textBox && textBox.isFocused() && !textBox.mouseOver) {
                 textBox.setFocused(false);
             }
         });
-
-        return root.mouseClicked(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), doubled);
     }
 
     @Override
     public boolean mouseReleased(@NonNull MouseButtonEvent click) {
         if (locked) return false;
 
-        double mouseX = click.x();
-        double mouseY = click.y();
-        double s = mc.getWindow().getGuiScale();
-
-        mouseX *= s;
-        mouseY *= s;
+        MouseButtonEvent guiClick = toGuiEvent(click);
 
         if (debug && click.button() == MOUSE_BUTTON_RIGHT)
-            DEBUG_RENDERER.mouseReleased(root, new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), 0);
+            DEBUG_RENDERER.mouseReleased(root, guiClick, 0);
 
-        return root.mouseReleased(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()));
+        return root.mouseReleased(guiClick);
     }
 
     @Override

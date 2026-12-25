@@ -130,7 +130,7 @@ public abstract class WContainer extends WWidget {
             if (widget.y > windowHeight) break;
             if (widget.y + widget.height <= 0) continue;
 
-            if (shouldRenderWidget(widget, view)) renderWidget(widget, renderer, mouseX, mouseY, delta);
+            if (shouldRenderWidget(widget, view, mouseX, mouseY)) renderWidget(widget, renderer, mouseX, mouseY, delta);
         }
 
         return false;
@@ -140,11 +140,14 @@ public abstract class WContainer extends WWidget {
         widget.render(renderer, mouseX, mouseY, delta);
     }
 
-    private boolean shouldRenderWidget(WWidget widget, WView view) {
+    private boolean shouldRenderWidget(WWidget widget, WView view, double mouseX, double mouseY) {
         if (view == null) return true;
         if (!view.isWidgetInView(widget)) return false;
 
-        if (widget.mouseOver && !view.mouseOver) {
+        // Drop stale hover when the pointer has left the view, but keep it when the
+        // pointer is actually on this widget. The view hitbox can miss a row that is
+        // still visible (HUD "Active"), which left that checkbox gray and unclickable.
+        if (widget.mouseOver && !view.mouseOver && !widget.isOver(mouseX, mouseY)) {
             widget.mouseOver = false;
         }
 
@@ -183,14 +186,15 @@ public abstract class WContainer extends WWidget {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY, double lastMouseX, double lastMouseY) {
+        // Hover on this container first, then children, so a child sees this event's cursor.
+        super.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
+
         try {
             for (Cell<?> cell : cells) {
                 if (propagateEvents(cell.widget())) cell.widget().mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
             }
         } catch (ConcurrentModificationException _) {
         }
-
-        super.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
     }
 
     @Override
