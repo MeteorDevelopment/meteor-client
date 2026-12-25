@@ -156,6 +156,52 @@ public class InvUtils {
         return true;
     }
 
+    /**
+     * Runs an action synchronously with a temporary hotbar selection.
+     * The selected slot and any pending deferred swap-back are restored even if the action throws.
+     *
+     * @return Whether the action could be run. Exceptions thrown by the action are propagated.
+     */
+    public static boolean withSlot(int slot, Runnable action) {
+        if (mc.player == null || mc.gameMode == null || slot < 0 || slot > 8 || action == null) return false;
+
+        var player = mc.player;
+        var gameMode = mc.gameMode;
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        int savedPreviousSlot = previousSlot;
+        Throwable failure = null;
+
+        try {
+            if (selectedSlot != slot) {
+                player.getInventory().setSelectedSlot(slot);
+                ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+            }
+
+            action.run();
+        } catch (RuntimeException | Error exception) {
+            failure = exception;
+            throw exception;
+        } finally {
+            try {
+                if (player.getInventory().getSelectedSlot() != selectedSlot) {
+                    player.getInventory().setSelectedSlot(selectedSlot);
+
+                    // The action may change worlds or disconnect; don't sync through a stale game mode.
+                    if (mc.player == player && mc.gameMode == gameMode) {
+                        ((IMultiPlayerGameMode) gameMode).meteor$syncSelected();
+                    }
+                }
+            } catch (RuntimeException | Error syncException) {
+                if (failure != null) failure.addSuppressed(syncException);
+                else throw syncException;
+            } finally {
+                previousSlot = savedPreviousSlot;
+            }
+        }
+
+        return true;
+    }
+
     public static boolean swapBack() {
         if (previousSlot == -1) return false;
 
