@@ -13,13 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(targets = "me.decce.gnetum.VersionCompatUtil", remap = false)
 public abstract class VersionCompatUtilMixin {
-    @WrapOperation(
-        method = "flush",
-        at = @At(
-            value = "INVOKE",
-            target = "Lme/decce/gnetum/compat/iris/IrisCompat;runOutsideLevel(Ljava/lang/Runnable;)V"
-        )
-    )
+    @WrapOperation(method = "flush", at = @At(value = "INVOKE", target = "Lme/decce/gnetum/compat/iris/IrisCompat;runOutsideLevel(Ljava/lang/Runnable;)V"))
     private static void meteor$wrapRunOutsideLevel(Runnable runnable, Operation<Void> original) {
         GnetumCompat.runWhileFlushing(() -> original.call(runnable));
     }
