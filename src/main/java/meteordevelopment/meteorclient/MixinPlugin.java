@@ -25,6 +25,7 @@ public class MixinPlugin implements IMixinConfigPlugin {
     public static boolean isIrisPresent;
     private static boolean isBaritonePresent;
     private static boolean isMetallumPresent;
+    private static boolean isGnetumPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -37,6 +38,7 @@ public class MixinPlugin implements IMixinConfigPlugin {
         isIrisPresent = FabricLoader.getInstance().isModLoaded("iris");
         isBaritonePresent = FabricLoader.getInstance().isModLoaded("baritone") || FabricLoader.getInstance().isModLoaded("baritone-meteor");
         isMetallumPresent = FabricLoader.getInstance().isModLoaded("metallum");
+        isGnetumPresent = FabricLoader.getInstance().isModLoaded("gnetum");
 
         loaded = true;
     }
@@ -64,6 +66,8 @@ public class MixinPlugin implements IMixinConfigPlugin {
             return isBaritonePresent;
         } else if (mixinClassName.startsWith(mixinPackage + ".metallum")) {
             return isMetallumPresent;
+        } else if (mixinClassName.startsWith(mixinPackage + ".gnetum")) {
+            return isGnetumPresent;
         }
 
 
