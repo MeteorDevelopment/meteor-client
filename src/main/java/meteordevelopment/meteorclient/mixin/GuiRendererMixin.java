@@ -52,8 +52,7 @@ public abstract class GuiRendererMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void render$preGui(CallbackInfo ci) {
         if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return;
-        // Gnetum flushes the main GUI renderer while its HUD framebuffer is bound.
-        // Do not render Meteor's dynamic menu into that cached framebuffer.
+        
         if (GnetumCompat.isFlushing()) return;
 
         var mc = Minecraft.getInstance();
@@ -65,7 +64,7 @@ public abstract class GuiRendererMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void render$postGui(CallbackInfo ci) {
         if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return;
-        // The matching guard is needed for the post-GUI path used by HUD overlays and WidgetScreens.
+        
         if (GnetumCompat.isFlushing()) return;
 
         var mc = Minecraft.getInstance();
