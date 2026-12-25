@@ -33,6 +33,7 @@
     "BlockEntityRenderStateAccessor",
     "BlockHitResultAccessor",
     "BlockItemMixin",
+    "BlockMarkerParticleMixin",
     "BlockMixin",
     "BlockStateMixin",
     "BookEditScreenMixin",
