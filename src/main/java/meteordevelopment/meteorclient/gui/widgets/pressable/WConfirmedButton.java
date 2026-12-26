@@ -8,6 +8,7 @@ package meteordevelopment.meteorclient.gui.widgets.pressable;
 import meteordevelopment.meteorclient.gui.renderer.packer.GuiTexture;
 import net.minecraft.client.input.MouseButtonEvent;
 
+/** A button that needs two clicks: the first shows the confirm text, the second runs the action. */
 public abstract class WConfirmedButton extends WButton {
 
     protected boolean pressedOnce = false;
@@ -16,6 +17,14 @@ public abstract class WConfirmedButton extends WButton {
     public WConfirmedButton(String text, String confirmText, GuiTexture texture) {
         super(text, texture);
         this.confirmText = confirmText;
+    }
+
+    @Override
+    protected void onCalculateSize() {
+        super.onCalculateSize();
+
+        // Fit both labels, so asking for confirmation never moves buttons under the mouse
+        if (text != null) width = pad() * 2 + Math.max(theme.textWidth(text), theme.textWidth(confirmText));
     }
 
     @Override
@@ -33,10 +42,10 @@ public abstract class WConfirmedButton extends WButton {
     }
 
     private void setPressedOnce(boolean pressedOnce) {
-        if (this.pressedOnce == pressedOnce) return;
-
         this.pressedOnce = pressedOnce;
-        invalidate();
+
+        // The button keeps its size, only the width of the label to center changes
+        if (text != null) textWidth = theme.textWidth(getText());
     }
 
     @Override
@@ -45,6 +54,8 @@ public abstract class WConfirmedButton extends WButton {
     }
 
     public void set(String text, String confirmText) {
+        if (!confirmText.equals(this.confirmText)) invalidate();
+
         super.set(text);
         this.confirmText = confirmText;
     }
