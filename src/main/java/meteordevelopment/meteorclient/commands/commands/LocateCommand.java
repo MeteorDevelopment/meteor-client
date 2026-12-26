@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -46,8 +47,8 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class LocateCommand extends Command {
     private final EyeTracker eyeTracker = new EyeTracker();
-    /** Previous throw, kept so that a second one can be crossed with it. */
-    private StrongholdLocator.Ray previousThrow;
+    /** Previous throws are kept so later eyes can be compared with every earlier trajectory. */
+    private final List<StrongholdLocator.Ray> previousThrows = new ArrayList<>();
     private Level previousThrowLevel;
 
     private final List<Block> netherFortressBlocks = List.of(
@@ -307,7 +308,8 @@ public class LocateCommand extends Command {
     private void cancel() {
         warning("Locate canceled");
         eyeTracker.stop();
-        previousThrow = null;
+        previousThrows.clear();
+        previousThrowLevel = null;
     }
 
     private @Nullable Vec3 findByBlockList(List<Block> blockList) {
@@ -328,17 +330,23 @@ public class LocateCommand extends Command {
             return;
         }
 
-        StrongholdLocator.Ray previous = previousThrowLevel == mc.level ? previousThrow : null;
-        previousThrow = ray;
-        previousThrowLevel = mc.level;
+        if (previousThrowLevel != mc.level) {
+            previousThrows.clear();
+            previousThrowLevel = mc.level;
+        }
 
-        if (previous != null) {
+        // Check the new trajectory against every earlier throw, not just the most recent one.
+        for (StrongholdLocator.Ray previous : previousThrows) {
             StrongholdLocator.Prediction crossing = StrongholdLocator.intersect(previous, ray);
             if (crossing != null) {
-                printPrediction("Stronghold location (2 eyes): ", crossing);
+                previousThrows.clear();
+                previousThrows.add(ray);
+                printPrediction("Stronghold location (2+ eyes): ", crossing);
                 return;
             }
         }
+
+        previousThrows.add(ray);
 
         List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(start.x, start.z, end.x, end.z, 3);
         if (predictions.isEmpty()) {
