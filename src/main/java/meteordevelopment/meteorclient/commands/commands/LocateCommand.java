@@ -15,6 +15,7 @@ import meteordevelopment.meteorclient.pathing.BaritoneUtils;
 import meteordevelopment.meteorclient.pathing.PathManagers;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.world.StrongholdLocator;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
@@ -36,6 +37,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+
+import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class LocateCommand extends Command {
     private Vec3 firstStart, firstEnd;
@@ -182,6 +185,11 @@ public class LocateCommand extends Command {
         builder.then(literal("stronghold").executes(_ -> {
             boolean foundEye = InvUtils.testInHotbar(Items.ENDER_EYE);
 
+            if (mc.level == null || mc.level.dimension() != Level.OVERWORLD) {
+                error("You need to be in the Overworld to locate a stronghold.");
+                return SINGLE_SUCCESS;
+            }
+
             if (foundEye) {
                 if (BaritoneUtils.IS_AVAILABLE) PathManagers.get().follow(EyeOfEnder.class::isInstance);
                 firstStart = null;
@@ -189,7 +197,7 @@ public class LocateCommand extends Command {
                 secondStart = null;
                 secondEnd = null;
                 MeteorClient.EVENT_BUS.subscribe(this);
-                info("Please throw the first Eye of Ender");
+                info("Throw the first Eye of Ender.");
             } else if (BaritoneUtils.IS_AVAILABLE) {
                 Vec3 coords = findByBlockList(strongholdBlocks);
                 if (coords == null) {
@@ -297,6 +305,7 @@ public class LocateCommand extends Command {
 
     private void cancel() {
         warning("Locate canceled");
+        PathManagers.get().stop();
         MeteorClient.EVENT_BUS.unsubscribe(this);
     }
 
@@ -325,23 +334,29 @@ public class LocateCommand extends Command {
         }
     }
 
+    // Keep the original pre-PR behaviour: alternate spawn positions between the first and second throw.
     private void firstPosition(double x, double y, double z) {
         Vec3 pos = new Vec3(x, y, z);
-        if (this.firstStart == null) {
-            this.firstStart = pos;
-        } else {
-            this.secondStart = pos;
-        }
+        if (firstStart == null) firstStart = pos;
+        else secondStart = pos;
     }
 
     private void lastPosition(double x, double y, double z) {
-        info("%s Eye of Ender's trajectory saved.", (this.firstEnd == null) ? "First" : "Second");
         Vec3 pos = new Vec3(x, y, z);
-        if (this.firstEnd == null) {
-            this.firstEnd = pos;
-            info("Please throw the second Eye Of Ender from a different location.");
+        if (firstEnd == null) {
+            firstEnd = pos;
+            info("First Eye tracked. Throw the second one from a different location.");
+
+            if (firstStart != null) {
+                List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(firstStart.x, firstStart.z, firstEnd.x, firstEnd.z, 3);
+                if (!predictions.isEmpty()) {
+                    printPrediction("Possible stronghold location (1 eye): ", predictions.getFirst());
+                    for (int i = 1; i < predictions.size(); i++) printPrediction("Alternative: ", predictions.get(i));
+                    info("This is only an estimate. The second Eye will give a more accurate location.");
+                }
+            }
         } else {
-            this.secondEnd = pos;
+            secondEnd = pos;
             findStronghold();
         }
     }
@@ -349,40 +364,46 @@ public class LocateCommand extends Command {
     private void findStronghold() {
         PathManagers.get().stop();
 
-        if (this.firstStart == null || this.firstEnd == null || this.secondStart == null || this.secondEnd == null) {
-            error("Missing position data");
+        if (firstStart == null || firstEnd == null || secondStart == null || secondEnd == null) {
+            error("Missing position data. Make sure both Eyes finish their flight before trying again.");
             cancel();
             return;
         }
 
-        final double[] start = new double[]{this.secondStart.x, this.secondStart.z, this.secondEnd.x, this.secondEnd.z};
-        final double[] end = new double[]{this.firstStart.x, this.firstStart.z, this.firstEnd.x, this.firstEnd.z};
-        final double[] intersection = calcIntersection(start, end);
-        if (Double.isNaN(intersection[0]) || Double.isNaN(intersection[1]) || Double.isInfinite(intersection[0]) || Double.isInfinite(intersection[1])) {
-            error("Unable to calculate intersection.");
+        // Use the original two-line intersection calculation from before this PR.
+        double[] line = new double[]{secondStart.x, secondStart.z, secondEnd.x, secondEnd.z};
+        double[] line2 = new double[]{firstStart.x, firstStart.z, firstEnd.x, firstEnd.z};
+        double[] intersection = calcIntersection(line, line2);
+
+        if (!Double.isFinite(intersection[0]) || !Double.isFinite(intersection[1])) {
+            error("The two Eye paths were too parallel to calculate a location. Try throwing them from farther apart.");
             cancel();
             return;
         }
 
         MeteorClient.EVENT_BUS.unsubscribe(this);
-        Vec3 coords = new Vec3(intersection[0], 0, intersection[1]);
-        MutableComponent text = Component.literal("Stronghold roughly located at ");
-        text.append(ChatUtils.formatCoords(coords));
-        text.append(".");
+        MutableComponent text = Component.literal("Stronghold located (2 eyes): ");
+        text.append(ChatUtils.formatCoords(new Vec3(intersection[0], 0, intersection[1])));
         info(text);
     }
 
     private double[] calcIntersection(double[] line, double[] line2) {
-        final double a1 = line[3] - line[1];
-        final double b1 = line[0] - line[2];
-        final double c1 = a1 * line[0] + b1 * line[1];
+        double a1 = line[3] - line[1];
+        double b1 = line[0] - line[2];
+        double c1 = a1 * line[0] + b1 * line[1];
 
-        final double a2 = line2[3] - line2[1];
-        final double b2 = line2[0] - line2[2];
-        final double c2 = a2 * line2[0] + b2 * line2[1];
+        double a2 = line2[3] - line2[1];
+        double b2 = line2[0] - line2[2];
+        double c2 = a2 * line2[0] + b2 * line2[1];
 
-        final double delta = a1 * b2 - a2 * b1;
-
+        double delta = a1 * b2 - a2 * b1;
         return new double[]{(b2 * c1 - b1 * c2) / delta, (a1 * c2 - a2 * c1) / delta};
     }
+
+    private void printPrediction(String label, StrongholdLocator.Prediction prediction) {
+        MutableComponent text = Component.literal(label);
+        text.append(ChatUtils.formatCoords(new Vec3(prediction.blockX(), 0, prediction.blockZ())));
+        info(text);
+    }
+
 }
