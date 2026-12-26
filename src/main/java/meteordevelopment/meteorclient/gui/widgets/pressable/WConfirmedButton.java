@@ -21,19 +21,22 @@ public abstract class WConfirmedButton extends WButton {
     @Override
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
         boolean pressed = super.onMouseClicked(click, doubled);
-        if (!pressed) {
-            pressedOnce = false;
-            invalidate();
-        }
+        if (!pressed) setPressedOnce(false);
         return pressed;
     }
 
     @Override
     public boolean onMouseReleased(MouseButtonEvent click) {
         if (pressed && pressedOnce) super.onMouseReleased(click);
-        pressedOnce = pressed;
-        invalidate();
+        setPressedOnce(pressed);
         return pressed = false;
+    }
+
+    private void setPressedOnce(boolean pressedOnce) {
+        if (this.pressedOnce == pressedOnce) return;
+
+        this.pressedOnce = pressedOnce;
+        invalidate();
     }
 
     @Override
