@@ -323,34 +323,40 @@ public class LocateCommand extends Command {
     @EventHandler
     private void onReadPacket(PacketEvent.Receive event) {
         if (event.packet instanceof ClientboundAddEntityPacket packet && packet.getType() == EntityTypes.EYE_OF_ENDER) {
-            Vec3 pos = new Vec3(packet.getX(), packet.getY(), packet.getZ());
-            if (firstStart == null) firstStart = pos;
-            else if (firstEnd != null && secondStart == null) secondStart = pos;
+            firstPosition(packet.getX(), packet.getY(), packet.getZ());
         }
     }
 
     @EventHandler
     private void onRemoveEntity(EntityRemovedEvent event) {
-        if (!(event.entity instanceof EyeOfEnder eye)) return;
+        if (event.entity instanceof EyeOfEnder eye) {
+            lastPosition(eye.getX(), eye.getY(), eye.getZ());
+        }
+    }
 
-        Vec3 end = eye.position();
+    // Keep the original pre-PR behaviour: alternate spawn positions between the first and second throw.
+    private void firstPosition(double x, double y, double z) {
+        Vec3 pos = new Vec3(x, y, z);
+        if (firstStart == null) firstStart = pos;
+        else secondStart = pos;
+    }
+
+    private void lastPosition(double x, double y, double z) {
+        Vec3 pos = new Vec3(x, y, z);
         if (firstEnd == null) {
-            if (firstStart == null) {
-                error("Couldn't track the first Eye. Run the command again and try once more.");
-                MeteorClient.EVENT_BUS.unsubscribe(this);
-                return;
-            }
-
-            firstEnd = end;
+            firstEnd = pos;
             info("First Eye tracked. Throw the second one from a different location.");
-            List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(firstStart.x, firstStart.z, firstEnd.x, firstEnd.z, 3);
-            if (!predictions.isEmpty()) {
-                printPrediction("Possible stronghold location (1 eye): ", predictions.getFirst());
-                for (int i = 1; i < predictions.size(); i++) printPrediction("Alternative: ", predictions.get(i));
-                info("This is only an estimate. The second Eye will give a more accurate location.");
+
+            if (firstStart != null) {
+                List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(firstStart.x, firstStart.z, firstEnd.x, firstEnd.z, 3);
+                if (!predictions.isEmpty()) {
+                    printPrediction("Possible stronghold location (1 eye): ", predictions.getFirst());
+                    for (int i = 1; i < predictions.size(); i++) printPrediction("Alternative: ", predictions.get(i));
+                    info("This is only an estimate. The second Eye will give a more accurate location.");
+                }
             }
-        } else if (secondEnd == null) {
-            secondEnd = end;
+        } else {
+            secondEnd = pos;
             findStronghold();
         }
     }
@@ -359,22 +365,39 @@ public class LocateCommand extends Command {
         PathManagers.get().stop();
 
         if (firstStart == null || firstEnd == null || secondStart == null || secondEnd == null) {
-            error("Couldn't track both Eyes properly. Run the command again and try once more.");
-            MeteorClient.EVENT_BUS.unsubscribe(this);
+            error("Missing position data. Make sure both Eyes finish their flight before trying again.");
+            cancel();
             return;
         }
 
-        StrongholdLocator.Ray first = StrongholdLocator.Ray.of(firstStart.x, firstStart.z, firstEnd.x, firstEnd.z);
-        StrongholdLocator.Ray second = StrongholdLocator.Ray.of(secondStart.x, secondStart.z, secondEnd.x, secondEnd.z);
-        StrongholdLocator.Prediction crossing = first == null || second == null ? null : StrongholdLocator.intersect(first, second);
+        // Use the original two-line intersection calculation from before this PR.
+        double[] line = new double[]{secondStart.x, secondStart.z, secondEnd.x, secondEnd.z};
+        double[] line2 = new double[]{firstStart.x, firstStart.z, firstEnd.x, firstEnd.z};
+        double[] intersection = calcIntersection(line, line2);
+
+        if (!Double.isFinite(intersection[0]) || !Double.isFinite(intersection[1])) {
+            error("The two Eye paths were too parallel to calculate a location. Try throwing them from farther apart.");
+            cancel();
+            return;
+        }
 
         MeteorClient.EVENT_BUS.unsubscribe(this);
-        if (crossing == null) {
-            error("Couldn't find a reliable intersection. Try again and throw the Eyes from locations farther apart.");
-            return;
-        }
+        MutableComponent text = Component.literal("Stronghold located (2 eyes): ");
+        text.append(ChatUtils.formatCoords(new Vec3(intersection[0], 0, intersection[1])));
+        info(text);
+    }
 
-        printPrediction("Stronghold located (2 eyes): ", crossing);
+    private double[] calcIntersection(double[] line, double[] line2) {
+        double a1 = line[3] - line[1];
+        double b1 = line[0] - line[2];
+        double c1 = a1 * line[0] + b1 * line[1];
+
+        double a2 = line2[3] - line2[1];
+        double b2 = line2[0] - line2[2];
+        double c2 = a2 * line2[0] + b2 * line2[1];
+
+        double delta = a1 * b2 - a2 * b1;
+        return new double[]{(b2 * c1 - b1 * c2) / delta, (a1 * c2 - a2 * c1) / delta};
     }
 
     private void printPrediction(String label, StrongholdLocator.Prediction prediction) {
