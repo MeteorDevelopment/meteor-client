@@ -89,6 +89,14 @@ public abstract class WView extends WVerticalList {
     }
 
     @Override
+    public void mouseMoved(double mouseX, double mouseY, double lastMouseX, double lastMouseY) {
+        // Become hovered before the widgets inside are updated, otherwise they react one mouse move late
+        if (isOver(mouseX, mouseY)) mouseOver = true;
+
+        super.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
+    }
+
+    @Override
     public void onMouseMoved(double mouseX, double mouseY, double lastMouseX, double lastMouseY) {
         handleMouseOver = false;
 
