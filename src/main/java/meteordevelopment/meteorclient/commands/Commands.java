@@ -38,6 +38,7 @@ public class Commands {
         add(new DamageCommand());
         add(new DropCommand());
         add(new EnchantCommand());
+        add(new OptimizeEnchantsCommand());
         add(new FakePlayerCommand());
         add(new FriendsCommand());
         add(new CommandsCommand());
