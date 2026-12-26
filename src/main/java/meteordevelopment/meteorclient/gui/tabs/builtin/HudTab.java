@@ -64,8 +64,12 @@ public class HudTab extends Tab {
             openEditor.action = () -> mc.gui.setScreen(new HudEditorScreen(theme));
 
             WHorizontalList buttons = add(theme.horizontalList()).expandX().widget();
-            buttons.add(theme.confirmedButton("Clear", "Confirm")).expandX().widget().action = hud::clear;
-            buttons.add(theme.confirmedButton("Reset to default elements", "Confirm")).expandX().widget().action = hud::resetToDefaultElements;
+
+            WButton clear = buttons.add(theme.confirmedButton("Clear", "Confirm")).expandX().widget();
+            clear.action = hud::clear;
+
+            WButton resetElements = buttons.add(theme.confirmedButton("Reset to default elements", "Confirm")).expandX().widget();
+            resetElements.action = hud::resetToDefaultElements;
         }
 
         private void addActiveRow() {
