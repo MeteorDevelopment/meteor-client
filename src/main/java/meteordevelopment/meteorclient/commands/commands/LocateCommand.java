@@ -346,7 +346,7 @@ public class LocateCommand extends Command {
             }
         }
 
-        if (previousThrows.size() >= 10) previousThrows.removeFirst();
+        if (previousThrows.size() >= 10) previousThrows.remove(0);
         previousThrows.add(ray);
 
         List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(start.x, start.z, end.x, end.z, 3);
