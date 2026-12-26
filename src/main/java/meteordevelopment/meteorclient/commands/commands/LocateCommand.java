@@ -24,7 +24,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.ItemStack;
@@ -336,6 +335,12 @@ public class LocateCommand extends Command {
 
         Vec3 end = eye.position();
         if (firstEnd == null) {
+            if (firstStart == null) {
+                error("Couldn't track the first Eye. Run the command again and try once more.");
+                MeteorClient.EVENT_BUS.unsubscribe(this);
+                return;
+            }
+
             firstEnd = end;
             info("First Eye tracked. Throw the second one from a different location.");
             List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(firstStart.x, firstStart.z, firstEnd.x, firstEnd.z, 3);
