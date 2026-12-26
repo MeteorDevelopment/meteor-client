@@ -64,7 +64,8 @@ public class Modules extends System<Modules> {
     private final Set<Module> active = new ReferenceOpenHashSet<>();
     private @Nullable Module moduleToBind;
     private boolean awaitingKeyRelease = false;
-    private boolean deactivating = false;
+    private boolean inGame, moduleSubscriptionsDirty = true, lastCanUpdate;
+    private boolean deactivating;
 
     public Modules() {
         super("modules");
@@ -322,26 +323,61 @@ public class Modules extends System<Modules> {
     @EventHandler
     private void onGameJoined(GameJoinedEvent event) {
         synchronized (active) {
+            inGame = true;
+            moduleSubscriptionsDirty = true;
+
             for (Module module : getAll()) {
-                if (module.isActive() && !module.runInMainMenu) {
-                    MeteorClient.EVENT_BUS.subscribe(module);
-                    module.onActivate();
-                }
+                if (module.isActive() && !module.runInMainMenu) module.activate();
             }
+
+            updateModuleSubscriptions();
         }
     }
 
     @EventHandler(priority = EventPriority.LOW)
     private void onGameLeft(GameLeftEvent event) {
         synchronized (active) {
+            inGame = false;
+            moduleSubscriptionsDirty = true;
             deactivating = true;
-            for (Module module : getAll()) {
-                if (module.isActive() && !module.runInMainMenu) {
-                    MeteorClient.EVENT_BUS.unsubscribe(module);
-                    module.onDeactivate();
+            try {
+                for (Module module : getAll()) {
+                    if (!module.runInMainMenu) module.deactivate();
                 }
+            } finally {
+                deactivating = false;
             }
-            deactivating = false;
+
+            updateModuleSubscriptions();
+        }
+    }
+
+    boolean isInGame() {
+        return inGame;
+    }
+
+    void markModuleSubscriptionsDirty() {
+        moduleSubscriptionsDirty = true;
+    }
+
+    /**
+     * Suspends event delivery while the player or world is unavailable without changing module
+     * activation state. Lifecycle callbacks are driven by explicit game join/leave events.
+     */
+    public void updateModuleSubscriptions() {
+        synchronized (active) {
+            boolean canUpdate = inGame && Utils.canUpdate();
+            if (!moduleSubscriptionsDirty && canUpdate == lastCanUpdate) return;
+
+            for (Module module : getAll()) {
+                if (module.runInMainMenu) continue;
+
+                if (canUpdate && module.isActive() && !module.isActivated()) module.activate();
+                module.updateSubscription();
+            }
+
+            lastCanUpdate = canUpdate;
+            moduleSubscriptionsDirty = false;
         }
     }
 
