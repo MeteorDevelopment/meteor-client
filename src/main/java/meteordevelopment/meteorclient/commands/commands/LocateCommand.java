@@ -198,7 +198,7 @@ public class LocateCommand extends Command {
 
             if (foundEye) {
                 eyeTracker.start(this::onEyeFlight, this::error);
-                info("Throw one Eye of Ender. For a better result, run this again after moving sideways.");
+                info("Throw the first Eye of Ender. One eye gives an estimate; throw a second from farther to the side for accurate triangulation.");
             } else if (BaritoneUtils.IS_AVAILABLE) {
                 Vec3 coords = findByBlockList(strongholdBlocks);
                 if (coords == null) {
@@ -335,20 +335,20 @@ public class LocateCommand extends Command {
         if (previous != null) {
             StrongholdLocator.Prediction crossing = StrongholdLocator.intersect(previous, ray);
             if (crossing != null) {
-                printPrediction("Stronghold from two throws: ", crossing);
+                printPrediction("Stronghold located (2 Eyes): ", crossing);
                 return;
             }
         }
 
         List<StrongholdLocator.Prediction> predictions = StrongholdLocator.predictFromTrajectory(start.x, start.z, end.x, end.z, 3);
         if (predictions.isEmpty()) {
-            error("No stronghold candidate on this path. Move sideways and throw again.");
+            error("No estimate found from this throw. Try again from another location.");
             return;
         }
 
-        printPrediction("Estimated stronghold: ", predictions.getFirst());
+        printPrediction("Estimated stronghold (1 Eye): ", predictions.getFirst());
         for (int i = 1; i < predictions.size(); i++) printPrediction("Alternative: ", predictions.get(i));
-        info("This is an estimate. Move sideways and run the command again to confirm it.");
+        info("This is only an estimate. Throw a second Eye of Ender from farther to the side for a more accurate location.");
     }
 
     private void printPrediction(String label, StrongholdLocator.Prediction prediction) {
