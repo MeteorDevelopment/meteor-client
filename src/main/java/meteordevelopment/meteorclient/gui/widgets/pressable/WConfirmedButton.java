@@ -59,7 +59,7 @@ public abstract class WConfirmedButton extends WButton {
     }
 
     public void set(String text, String confirmText) {
-        if (!confirmText.equals(this.confirmText)) invalidate();
+        if (!java.util.Objects.equals(confirmText, this.confirmText)) invalidate();
 
         super.set(text);
         this.confirmText = confirmText;
