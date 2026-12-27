@@ -275,8 +275,8 @@ public class ProjectileEntitySimulator {
         this.tickCount = simulatingEntity.tickCount;
         this.pierceLevel = 0;
 
-        // Vanilla projectiles cannot hit their owner until they have left the
-        // owner's bounding box. Keep that rule in simulations as well.
+        // Vanilla projectiles cannot hit their owner, or anything riding with it,
+        // until they have left its bounding box. Keep that rule in simulations as well.
         this.owner = entity.getOwner();
         this.leftOwner = owner == null;
     }
@@ -284,9 +284,10 @@ public class ProjectileEntitySimulator {
     public SimulationStep tick() {
         tickCount++;
 
-        if (!leftOwner && owner != null
-            && !owner.getBoundingBox().inflate(0.3).intersects(dimensions.makeBoundingBox(pos.x, pos.y, pos.z))) {
-            leftOwner = true;
+        if (!leftOwner) {
+            AABB box = dimensions.makeBoundingBox(pos.x, pos.y, pos.z);
+            leftOwner = owner.getRootVehicle().getSelfAndPassengers()
+                .noneMatch(entity -> entity.getBoundingBox().inflate(0.3).intersects(box));
         }
 
         ((IVec3) prevPos3d).meteor$set(pos);
@@ -388,7 +389,7 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> (leftOwner || entity != owner)
+                entity -> (leftOwner || entity.getRootVehicle() != owner.getRootVehicle())
                     && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin(),
                 ClipContext.Block.COLLIDER,
@@ -423,7 +424,7 @@ public class ProjectileEntitySimulator {
                 prevPos3d,
                 pos3d,
                 dimensions.makeBoundingBox(prevPos3d).expandTowards(velocity.x, velocity.y, velocity.z).inflate(1.0D),
-                entity -> (leftOwner || entity != owner)
+                entity -> (leftOwner || entity.getRootVehicle() != owner.getRootVehicle())
                     && !entity.isSpectator() && entity.isAlive() && entity.isPickable(),
                 getToleranceMargin()
             );
