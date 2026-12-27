@@ -124,7 +124,7 @@ public class CustomTextRenderer implements TextRenderer {
                 .attachments(Minecraft.getInstance().gameRenderer.mainRenderTarget())
                 .pipeline(MeteorRenderPipelines.UI_TEXT)
                 .mesh(mesh)
-                .sampler("u_Texture", font.texture.getTextureView(), font.texture.getSampler())
+                .sampler("u_Texture", font.texture)
                 .end();
         }
 

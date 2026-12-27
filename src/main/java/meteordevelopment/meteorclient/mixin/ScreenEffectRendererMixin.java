@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import meteordevelopment.meteorclient.systems.modules.render.Freecam;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -32,6 +33,6 @@ public abstract class ScreenEffectRendererMixin {
 
     @Inject(method = "submitBlockSprite", at = @At("HEAD"), cancellable = true)
     private static void render(Identifier atlasLocation, float u0, float v0, float u1, float v1, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int color, CallbackInfo ci) {
-        if (Modules.get().get(NoRender.class).noInWallOverlay()) ci.cancel();
+        if (Modules.get().isActive(Freecam.class) || Modules.get().get(NoRender.class).noInWallOverlay()) ci.cancel();
     }
 }

@@ -19,7 +19,7 @@ public class MixinPlugin implements IMixinConfigPlugin {
     private static boolean loaded;
 
     private static boolean isOriginsPresent;
-    private static boolean isIndigoPresent;
+    public static boolean isIndigoPresent;
     public static boolean isSodiumPresent;
     private static boolean isLithiumPresent;
     public static boolean isIrisPresent;
@@ -56,6 +56,8 @@ public class MixinPlugin implements IMixinConfigPlugin {
             return isSodiumPresent;
         } else if (mixinClassName.startsWith(mixinPackage + ".indigo")) {
             return isIndigoPresent;
+        } else if (mixinClassName.endsWith(".SectionBufferBuilderMixin")) {
+            return !isIndigoPresent;
         } else if (mixinClassName.startsWith(mixinPackage + ".lithium")) {
             return isLithiumPresent;
         } else if (mixinClassName.startsWith(mixinPackage + ".baritone")) {

@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -14,8 +14,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.mixin.KeyMappingAccessor;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,14 +45,14 @@ public class InputCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         for (Pair<KeyMapping, String> keyBinding : holdKeys) {
             builder.then(literal(keyBinding.getSecond())
                 .executes(_ -> {
                     activeHandlers.add(new KeypressHandler(keyBinding.getFirst(), 1));
                     return SINGLE_SUCCESS;
                 })
-                .then(argument("ticks", IntegerArgumentType.integer(1))
+                .then(argument("ticks", IntegerArgument.integer(1))
                     .executes(context -> {
                         activeHandlers.add(new KeypressHandler(keyBinding.getFirst(), context.getArgument("ticks", Integer.class)));
                         return SINGLE_SUCCESS;
@@ -101,8 +101,8 @@ public class InputCommand extends Command {
             return SINGLE_SUCCESS;
         }));
 
-        builder.then(literal("remove").then(argument("index", IntegerArgumentType.integer(0)).executes(ctx -> {
-            int index = IntegerArgumentType.getInteger(ctx, "index");
+        builder.then(literal("remove").then(argument("index", IntegerArgument.integer(0)).executes(ctx -> {
+            int index = IntegerArgument.getInteger(ctx, "index");
             if (index >= activeHandlers.size()) warning("Index out of range.");
             else {
                 info("Removed keypress handler.");

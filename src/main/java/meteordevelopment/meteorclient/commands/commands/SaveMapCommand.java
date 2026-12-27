@@ -5,21 +5,20 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.commands.Command;
-import meteordevelopment.meteorclient.mixin.MapTextureManagerAccessor;
 import meteordevelopment.meteorclient.utils.misc.FileDialogs;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
-import net.minecraft.client.resources.MapTextureManager;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jspecify.annotations.Nullable;
 
@@ -37,13 +36,13 @@ public class SaveMapCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.executes(_ -> {
             saveMap(128);
 
             return SINGLE_SUCCESS;
-        }).then(argument("scale", IntegerArgumentType.integer(1)).executes(context -> {
-            saveMap(IntegerArgumentType.getInteger(context, "scale"));
+        }).then(argument("scale", IntegerArgument.integer(1)).executes(context -> {
+            saveMap(IntegerArgument.getInteger(context, "scale"));
 
             return SINGLE_SUCCESS;
         }));
@@ -60,22 +59,16 @@ public class SaveMapCommand extends Command {
             if (!str.endsWith(".png")) str += ".png";
             File path = new File(str);
 
-            MapTextureManagerAccessor textureManager = (MapTextureManagerAccessor) mc.getMapTextureManager();
-            MapTextureManager.MapInstance texture = textureManager.meteor$invokeGetOrCreateMapInstance(map.get(DataComponents.MAP_ID), state);
-            if (texture.texture.getPixels() == null) return;
-
             try {
-                if (scale == 128) texture.texture.getPixels().writeToFile(path);
-                else {
-                    int[] data = texture.texture.getPixels().makePixelArray();
-                    BufferedImage image = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
-                    image.setRGB(0, 0, image.getWidth(), image.getHeight(), data, 0, 128);
-
-                    BufferedImage scaledImage = new BufferedImage(scale, scale, 2);
-                    scaledImage.createGraphics().drawImage(image, 0, 0, scale, scale, null);
-
-                    ImageIO.write(scaledImage, "png", path);
+                BufferedImage image = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+                for (int i = 0; i < state.colors.length; i++) {
+                    image.setRGB(i % 128, i / 128, MapColor.getColorFromPackedId(state.colors[i]));
                 }
+
+                BufferedImage scaledImage = new BufferedImage(scale, scale, BufferedImage.TYPE_INT_ARGB);
+                scaledImage.createGraphics().drawImage(image, 0, 0, scale, scale, null);
+
+                ImageIO.write(scaledImage, "png", path);
             } catch (IOException e) {
                 error("Error writing map texture");
                 MeteorClient.LOG.error(e.toString());

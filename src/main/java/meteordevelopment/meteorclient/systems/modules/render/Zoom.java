@@ -133,7 +133,7 @@ public class Zoom extends Module {
         if (isActive()) time += event.frameTime * 5;
         else time -= event.frameTime * 5;
 
-        time = Mth.clamp(time, 0, 1);
+        time = Math.clamp(time, 0, 1);
     }
 
     @EventHandler

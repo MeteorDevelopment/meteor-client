@@ -7,9 +7,6 @@ accessible   class   net/minecraft/client/particle/FireworkParticles$SparkPartic
 # ClientChunkCacheAccessor, ClientChunkMapAccessor
 accessible   class   net/minecraft/client/multiplayer/ClientChunkCache$Storage
 
-# SaveMapCommand#saveMap
-accessible   field   net/minecraft/client/resources/MapTextureManager$MapInstance texture Lnet/minecraft/client/renderer/texture/DynamicTexture;
-
 # BeaconScreenMixin#changeButtons
 accessible   class   net/minecraft/client/gui/screens/inventory/BeaconScreen$BeaconPowerButton
 accessible   class   net/minecraft/client/gui/screens/inventory/BeaconScreen$BeaconConfirmButton
@@ -39,7 +36,7 @@ accessible   class   net/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack
 accessible   method   net/minecraft/world/entity/projectile/Projectile shouldBounceOnWorldBorder ()Z
 
 # ExtendedRenderPipelineBuilder
-accessible method com/mojang/renderpearl/api/pipeline/RenderPipeline$Builder <init> ()V
+accessible method com/mojang/blaze3d/pipeline/RenderPipeline$Builder <init> ()V
 
 # ItemPhysics
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState quads Lnet/minecraft/client/resources/model/geometry/ItemQuads;

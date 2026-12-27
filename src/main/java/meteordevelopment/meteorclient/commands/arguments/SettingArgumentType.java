@@ -16,7 +16,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.Settings;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.util.concurrent.CompletableFuture;
@@ -63,6 +63,6 @@ public class SettingArgumentType implements ArgumentType<String> {
             .flatMap(sg -> Streams.stream(sg.iterator()))
             .map(setting -> setting.name);
 
-        return SharedSuggestionProvider.suggest(stream, builder);
+        return SuggestionContext.suggest(stream, builder);
     }
 }
