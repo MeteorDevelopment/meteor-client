@@ -175,27 +175,27 @@ public abstract class WView extends WVerticalList {
     }
      private double getMaxScroll() {
     return Math.max(0, actualHeight - height);
-     }
-    
-    protected double handleWidth() {
-        return theme.scale(6);
-    }
+}
 
-    protected double handleHeight() {
-        return height / actualHeight * height;
-    }
+protected double handleWidth() {
+    return theme.scale(6);
+}
 
-    protected double handleY() {
+protected double handleHeight() {
+    return height / actualHeight * height;
+}
+
+protected double handleX() {
+    return x + width - handleWidth();
+}
+
+protected double handleY() {
     double maxScroll = getMaxScroll();
 
     if (maxScroll <= 0) return y;
 
     return y + (height - handleHeight()) * (scroll / maxScroll);
-    }
-
-    protected double handleY() {
-        return y + (height - handleHeight()) * (scroll / (actualHeight - height));
-    }
+}
 
     public boolean isWidgetInView(WWidget widget) {
         return widget.y < y + height && widget.y + widget.height > y;
