@@ -38,11 +38,7 @@ public abstract class GuiRendererMixin {
     @Unique
     private MeteorMcGuiRenderer guiRenderer;
 
-    /**
-     * Other mods can append their own PiP renderers to the constructor argument of GuiRenderer.
-     * Constructing MeteorMcGuiRenderer with that already modified list makes them append a second time,
-     * which would crash on duplicate keys. Keep the last (newest) instance in that case.
-     */
+
     @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/ImmutableMap$Builder;buildOrThrow()Lcom/google/common/collect/ImmutableMap;", remap = false))
     private <K, V> ImmutableMap<K, V> init$allowDuplicateRenderers(ImmutableMap.Builder<K, V> builder, Operation<ImmutableMap<K, V>> original) {
         if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return builder.buildKeepingLast();
