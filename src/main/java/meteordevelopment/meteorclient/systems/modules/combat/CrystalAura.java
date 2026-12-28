@@ -723,11 +723,12 @@ public class CrystalAura extends Module {
             placedCrystals.add(event.entity.getId());
         }
 
-        if (fastBreak.get() && !didRotateThisTick && attacks < attackFrequency.get()) {
-            float damage = getBreakDamage(event.entity, true);
-            if (damage > minDamage.get()) doBreak(event.entity);
+        if (fastBreak.get() && doBreak.get() && !didRotateThisTick
+    && attacks < attackFrequency.get() && switchTimer <= 0
+    && !shouldPause(PauseMode.Break)) {
+    float damage = getBreakDamage(event.entity, true);
+    if (damage > 0) doBreak(event.entity);
         }
-    }
 
     @EventHandler
     private void onEntityRemoved(EntityRemovedEvent event) {
@@ -784,7 +785,7 @@ public class CrystalAura extends Module {
         if (removed.contains(entity.getId())) return 0;
 
         // Check attempted breaks
-        if (attemptedBreaks.get(entity.getId()) > breakAttempts.get()) return 0;
+        if (attemptedBreaks.get(entity.getId()) >= breakAttempts.get()) return 0;
 
         // Check crystal age
         if (checkCrystalAge && entity.tickCount < ticksExisted.get()) return 0;
@@ -1311,7 +1312,7 @@ public class CrystalAura extends Module {
     @EventHandler
     private void onRender2D(Render2DEvent event) {
         if (renderMode.get() == RenderMode.None || !renderDamageText.get()) return;
-        if (placeRenderTimer <= 0 && breakRenderTimer <= 0) return;
+        if (placeRenderTimer <= 0) return;
 
         if (renderMode.get() == RenderMode.Smooth) {
             if (renderBoxOne == null) return;
