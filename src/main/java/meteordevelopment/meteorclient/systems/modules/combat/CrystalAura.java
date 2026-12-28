@@ -713,7 +713,7 @@ public class CrystalAura extends Module {
         }
     }
 
-    @EventHandler
+        @EventHandler
     private void onEntityAdded(EntityAddedEvent event) {
         if (!(event.entity instanceof EndCrystal)) return;
 
@@ -724,11 +724,12 @@ public class CrystalAura extends Module {
         }
 
         if (fastBreak.get() && doBreak.get() && !didRotateThisTick
-    && attacks < attackFrequency.get() && switchTimer <= 0
-    && !shouldPause(PauseMode.Break)) {
-    float damage = getBreakDamage(event.entity, true);
-    if (damage > 0) doBreak(event.entity);
+            && attacks < attackFrequency.get() && switchTimer <= 0
+            && !shouldPause(PauseMode.Break)) {
+            float damage = getBreakDamage(event.entity, true);
+            if (damage > 0) doBreak(event.entity);
         }
+    }
 
     @EventHandler
     private void onEntityRemoved(EntityRemovedEvent event) {
