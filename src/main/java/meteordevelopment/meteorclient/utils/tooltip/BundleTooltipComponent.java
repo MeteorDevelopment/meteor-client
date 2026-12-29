@@ -7,9 +7,9 @@ package meteordevelopment.meteorclient.utils.tooltip;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -81,7 +81,7 @@ public class BundleTooltipComponent implements ClientTooltipComponent, MeteorToo
                 int slotX = x + 8 + col * SLOT_DIMENSION;
                 int slotY = y + 8 + row * SLOT_DIMENSION;
 
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_BACKGROUND_TEXTURE, slotX, slotY, SLOT_DIMENSION, SLOT_DIMENSION);
+                graphics.blitSprite(GuiPipeline.TEXTURED, BUNDLE_SLOT_BACKGROUND_TEXTURE, slotX, slotY, SLOT_DIMENSION, SLOT_DIMENSION);
                 drawItem(itemStack, (row * 8) + col, slotX, slotY, font, graphics);
                 graphics.itemDecorations(font, itemStack, slotX + 4, slotY + 4);
             }
@@ -103,15 +103,15 @@ public class BundleTooltipComponent implements ClientTooltipComponent, MeteorToo
     private void drawItem(ItemStack itemStack, int index, int x, int y, Font font, GuiGraphicsExtractor graphics) {
         boolean bl = bundleContents.getSelectedItemIndex() == index;
         if (bl) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_HIGHLIGHT_BACK_TEXTURE, x, y, 24, 24);
+            graphics.blitSprite(GuiPipeline.TEXTURED, BUNDLE_SLOT_HIGHLIGHT_BACK_TEXTURE, x, y, 24, 24);
         } else {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_BACKGROUND_TEXTURE, x, y, 24, 24);
+            graphics.blitSprite(GuiPipeline.TEXTURED, BUNDLE_SLOT_BACKGROUND_TEXTURE, x, y, 24, 24);
         }
 
         graphics.item(itemStack, x + 4, y + 4, 0);
         graphics.itemDecorations(font, itemStack, x + 4, y + 4);
         if (bl) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_HIGHLIGHT_FRONT_TEXTURE, x, y, 24, 24);
+            graphics.blitSprite(GuiPipeline.TEXTURED, BUNDLE_SLOT_HIGHLIGHT_FRONT_TEXTURE, x, y, 24, 24);
         }
     }
 
@@ -123,20 +123,20 @@ public class BundleTooltipComponent implements ClientTooltipComponent, MeteorToo
             int j = x + width / 2 - 12;
             ClientTooltipComponent tooltipComponent = ClientTooltipComponent.create(text.getVisualOrderText());
             graphics.tooltip(
-                font, List.of(tooltipComponent), j - i / 2, y - 37, DefaultTooltipPositioner.INSTANCE, itemStack.get(DataComponents.TOOLTIP_STYLE), false
+                font, List.of(tooltipComponent), j - i / 2, y - 37, DefaultTooltipPositioner.INSTANCE, itemStack.get(DataComponents.TOOLTIP_STYLE), 0
             );
         }
     }
 
     private void drawProgressBar(int x, int y, Font font, GuiGraphicsExtractor graphics) {
-        int fillAmount = Mth.clamp(Mth.mulAndTruncate(bundleContents.weight().getOrThrow(), PROGRESS_BAR_WIDTH), 0, PROGRESS_BAR_WIDTH);
+        int fillAmount = Math.clamp(Mth.mulAndTruncate(bundleContents.weight().getOrThrow(), PROGRESS_BAR_WIDTH), 0, PROGRESS_BAR_WIDTH);
 
         Identifier fillTexture = bundleContents.weight().getOrThrow().compareTo(Fraction.ONE) >= 0
             ? BUNDLE_PROGRESS_BAR_FULL_TEXTURE
             : BUNDLE_PROGRESS_BAR_FILL_TEXTURE;
 
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, fillTexture, x + 1, y, fillAmount, PROGRESS_BAR_HEIGHT);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUNDLE_PROGRESS_BAR_BORDER_TEXTURE, x, y, PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT);
+        graphics.blitSprite(GuiPipeline.TEXTURED, fillTexture, x + 1, y, fillAmount, PROGRESS_BAR_HEIGHT);
+        graphics.blitSprite(GuiPipeline.TEXTURED, BUNDLE_PROGRESS_BAR_BORDER_TEXTURE, x, y, PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT);
 
         Component label = getProgressBarLabel();
         if (label != null) {

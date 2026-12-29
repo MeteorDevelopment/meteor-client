@@ -13,7 +13,6 @@ import meteordevelopment.meteorclient.systems.modules.misc.BetterChat;
 import meteordevelopment.meteorclient.systems.modules.render.Freecam;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.systems.modules.render.Zoom;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.world.entity.Entity;
@@ -60,7 +59,7 @@ public abstract class HudMixin {
     }
 
     @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
-    private void onExtractScoreboardSidebar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void onExtractScoreboardSidebar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (Modules.get().get(NoRender.class).noScoreboard()) ci.cancel();
     }
 
@@ -75,12 +74,12 @@ public abstract class HudMixin {
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void onExtractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void onExtractCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (Modules.get().get(NoRender.class).noCrosshair()) ci.cancel();
     }
 
     @Inject(method = "extractTitle", at = @At("HEAD"), cancellable = true)
-    private void onExtractTitle(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void onExtractTitle(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (Modules.get().get(NoRender.class).noTitle()) ci.cancel();
     }
 

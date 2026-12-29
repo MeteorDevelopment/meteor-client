@@ -18,8 +18,10 @@ import meteordevelopment.meteorclient.systems.modules.render.Freecam;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.systems.modules.world.HighwayBuilder;
 import net.minecraft.client.Camera;
-import net.minecraft.util.Mth;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.material.FogType;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,7 +45,7 @@ public abstract class CameraMixin implements ICamera {
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
 
-    @Inject(method = "getFluidInCamera", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "calculateFogType", at = @At("HEAD"), cancellable = true)
     private void getSubmergedFluidState(CallbackInfoReturnable<FogType> cir) {
         if (Modules.get().get(NoRender.class).noLiquidOverlay()) cir.setReturnValue(FogType.NONE);
     }
@@ -98,6 +100,15 @@ public abstract class CameraMixin implements ICamera {
         }
     }
 
+    @Inject(method = "extractRenderState", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, target = "Lnet/minecraft/client/renderer/state/level/CameraEntityRenderState;doesMobEffectBlockSky:Z", shift = At.Shift.AFTER))
+    private void extractRenderState$noRender(CameraRenderState cameraState, DeltaTracker deltaTracker, CallbackInfo ci) {
+        var noRender = Modules.get().get(NoRender.class);
+
+        if (noRender.noDarkness() || noRender.noBlindness()) {
+            cameraState.entityRenderState.doesMobEffectBlockSky = false;
+        }
+    }
+
     /**
      * Set as spectator to disable smart culling
      */
@@ -113,6 +124,6 @@ public abstract class CameraMixin implements ICamera {
 
     @Override
     public void meteor$setRot(double yaw, double pitch) {
-        setRotation((float) yaw, (float) Mth.clamp(pitch, -90, 90));
+        setRotation((float) yaw, (float) Math.clamp(pitch, -90, 90));
     }
 }

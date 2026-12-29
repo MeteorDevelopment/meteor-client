@@ -475,7 +475,7 @@ public class CrystalAura extends Module {
         .name("smoothness")
         .description("How smoothly the render should move around.")
         .defaultValue(10)
-        .min(0)
+        .min(1)
         .sliderMax(20)
         .visible(() -> renderMode.get() == RenderMode.Smooth)
         .build()

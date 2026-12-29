@@ -21,11 +21,11 @@ import meteordevelopment.orbit.EventHandler;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidIds;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.Shapes;
 
@@ -177,9 +177,9 @@ public class Xray extends Module {
     private boolean shouldApplyFluidOpacity(FluidState state) {
         return switch (fluidOpacity.get()) {
             case None -> false;
-            case Water -> state.is(FluidTags.WATER);
-            case Lava -> state.is(FluidTags.LAVA);
-            case Both -> state.is(FluidTags.WATER) || state.is(FluidTags.LAVA);
+            case Water -> state.is(FluidIds.WATER);
+            case Lava -> state.is(FluidIds.LAVA);
+            case Both -> state.is(FluidIds.WATER) || state.is(FluidIds.LAVA);
         };
     }
 

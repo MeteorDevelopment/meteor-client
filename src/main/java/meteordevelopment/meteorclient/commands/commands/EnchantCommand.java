@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -14,7 +14,7 @@ import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.RegistryEntryReferenceArgumentType;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -32,9 +32,9 @@ public class EnchantCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder.then(literal("one").then(argument("enchantment", RegistryEntryReferenceArgumentType.enchantment())
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 one(context, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
@@ -45,7 +45,7 @@ public class EnchantCommand extends Command {
         ));
 
         builder.then(literal("all_possible")
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 all(true, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
@@ -56,7 +56,7 @@ public class EnchantCommand extends Command {
         );
 
         builder.then(literal("all")
-            .then(literal("level").then(argument("level", IntegerArgumentType.integer()).executes(context -> {
+            .then(literal("level").then(argument("level", IntegerArgument.integer()).executes(context -> {
                 all(false, _ -> context.getArgument("level", Integer.class));
                 return SINGLE_SUCCESS;
             })))
@@ -84,7 +84,7 @@ public class EnchantCommand extends Command {
         })));
     }
 
-    private void one(CommandContext<ClientSuggestionProvider> context, ToIntFunction<Enchantment> level) throws CommandSyntaxException {
+    private void one(CommandContext<SuggestionContext> context, ToIntFunction<Enchantment> level) throws CommandSyntaxException {
         ItemStack itemStack = tryGetItemStack();
 
         Holder.Reference<Enchantment> enchantment = RegistryEntryReferenceArgumentType.getEnchantment(context, "enchantment");

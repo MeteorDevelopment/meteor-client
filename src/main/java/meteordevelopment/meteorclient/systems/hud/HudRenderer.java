@@ -90,7 +90,7 @@ public class HudRenderer {
                         .attachments(mc.gameRenderer.mainRenderTarget())
                         .pipeline(MeteorRenderPipelines.UI_TEXT)
                         .mesh(fontHolder.getMesh())
-                        .sampler("u_Texture", fontHolder.font.texture.getTextureView(), fontHolder.font.texture.getSampler())
+                        .sampler("u_Texture", fontHolder.font.texture)
                         .end();
                 } else {
                     it.remove();
@@ -101,7 +101,6 @@ public class HudRenderer {
             }
         } else {
             VanillaTextRenderer.INSTANCE.end();
-            VanillaTextRenderer.INSTANCE.scaleIndividually = false;
         }
 
         for (Runnable task : postTasks) task.run();
@@ -133,7 +132,7 @@ public class HudRenderer {
     public void texture(Identifier id, double x, double y, double width, double height, Color color) {
         Renderer2D.TEXTURE.begin();
         Renderer2D.TEXTURE.texQuad(x, y, width, height, color);
-        Renderer2D.TEXTURE.render(mc.getTextureManager().getTexture(id).getTextureView(), mc.getTextureManager().getTexture(id).getSampler());
+        Renderer2D.TEXTURE.render(mc.getTextureManager().getTexture(id).textureView(), mc.getTextureManager().getTexture(id).sampler());
     }
 
     public double text(String text, double x, double y, Color color, boolean shadow, double scale) {

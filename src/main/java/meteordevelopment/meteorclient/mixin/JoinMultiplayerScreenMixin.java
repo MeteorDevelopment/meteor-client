@@ -91,7 +91,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
 
         if (accounts == null) {
             accounts = addRenderableWidget(
-                new Button.Builder(Component.literal("Accounts"), _ -> minecraft.gui.setScreen(GuiThemes.get().accountsScreen()))
+                Button.builder(Component.literal("Accounts"), _ -> minecraft.gui.setScreen(GuiThemes.get().accountsScreen()))
                     .size(BUTTON_WIDTH, BUTTON_HEIGHT)
                     .build()
             );
@@ -99,7 +99,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
 
         if (proxies == null) {
             proxies = addRenderableWidget(
-                new Button.Builder(Component.literal("Proxies"), _ -> minecraft.gui.setScreen(GuiThemes.get().proxiesScreen()))
+                Button.builder(Component.literal("Proxies"), _ -> minecraft.gui.setScreen(GuiThemes.get().proxiesScreen()))
                     .size(BUTTON_WIDTH, BUTTON_HEIGHT)
                     .build()
             );
@@ -111,8 +111,8 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         boolean accountsVisible = accountPos != Config.ButtonPosition.Hidden;
         boolean proxiesVisible = proxiesPos != Config.ButtonPosition.Hidden;
 
-        accounts.visible = accountsVisible;
-        proxies.visible = proxiesVisible;
+        accounts.setVisible(accountsVisible);
+        proxies.setVisible(proxiesVisible);
 
         positionButton(accounts, accountPos, proxiesVisible && proxiesPos == accountPos, true);
         positionButton(proxies, proxiesPos, accountsVisible && accountPos == proxiesPos, false);
@@ -278,8 +278,8 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
     }
 
     @Override
-    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float deltaTicks) {
-        super.extractRenderState(graphics, mouseX, mouseY, deltaTicks);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         if (serverSyncLoading) {
             String loadingText = "Loading synced servers...";

@@ -5,14 +5,17 @@
 
 package meteordevelopment.meteorclient.renderer;
 
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
 import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -25,7 +28,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 public abstract class MeteorRenderPipelines {
     private static final List<RenderPipeline> PIPELINES = new ArrayList<>();
@@ -230,7 +232,8 @@ public abstract class MeteorRenderPipelines {
         GpuDevice device = RenderSystem.getDevice();
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         final Map<Identifier, ShaderSource.CachedIncludeSource> includes = ShaderManager.listAllIncludes(resources);
-        ShaderSource shaderSource = new ShaderSource() {
+
+        try (ShaderSource shaderSource = new ShaderSource() {
             @Override
             public @Nullable String getShader(@NonNull Identifier id, @NonNull ShaderType type) {
                 var resource = resources.getResource(id).get();
@@ -249,15 +252,19 @@ public abstract class MeteorRenderPipelines {
 
             @Override
             public void close() {
-                includes.values().forEach(ShaderSource.CachedIncludeSource::close);
+                includes.values().forEach(CachedIncludeSource::close);
             }
-        };
-
-        for (RenderPipeline pipeline : PIPELINES) {
-            CompletableFuture<CompiledRenderPipeline.Pending> pendingPipeline = device.compilePipeline(pipeline, shaderSource, MeteorExecutor.executor);
-
-            CompiledRenderPipeline compiled = pendingPipeline.join().finishCompile();
-            cache.insert(pipeline, compiled);
+        }; PipelineBuilder pipelineBuilder = new PipelineBuilder(device)) {
+            List<RenderPassLayout.Subpass> subpasses = List.of(
+                RenderPassLayouts.COLOR_ONLY.subpass(0),
+                RenderPassLayouts.COLOR_DEPTH.subpass(0)
+            );
+            for (RenderPipeline pipeline : PIPELINES) {
+                for (RenderPassLayout.Subpass subpass : subpasses) {
+                    CompiledRenderPipeline compiled = pipelineBuilder.compilePipeline(pipeline, subpass, shaderSource).finishCompile();
+                    cache.insert(new PipelineCache.Key(pipeline, subpass), compiled);
+                }
+            }
         }
     }
 

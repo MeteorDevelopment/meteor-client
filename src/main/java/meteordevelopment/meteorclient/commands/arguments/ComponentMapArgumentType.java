@@ -12,8 +12,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.utils.misc.ComponentMapReader;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentMap;
 
 import java.util.Collection;
@@ -24,15 +23,15 @@ public class ComponentMapArgumentType implements ArgumentType<DataComponentMap> 
     private static final Collection<String> EXAMPLES = List.of("{foo=bar}");
     private final ComponentMapReader reader;
 
-    public ComponentMapArgumentType(CommandBuildContext commandRegistryAccess) {
-        this.reader = new ComponentMapReader(commandRegistryAccess);
+    public ComponentMapArgumentType(RegistryAccess registryAccess) {
+        this.reader = new ComponentMapReader(registryAccess);
     }
 
-    public static ComponentMapArgumentType componentMap(CommandBuildContext commandRegistryAccess) {
-        return new ComponentMapArgumentType(commandRegistryAccess);
+    public static ComponentMapArgumentType componentMap(RegistryAccess registryAccess) {
+        return new ComponentMapArgumentType(registryAccess);
     }
 
-    public static <S extends SharedSuggestionProvider> DataComponentMap getComponentMap(CommandContext<S> context, String name) {
+    public static <S> DataComponentMap getComponentMap(CommandContext<S> context, String name) {
         return context.getArgument(name, DataComponentMap.class);
     }
 
