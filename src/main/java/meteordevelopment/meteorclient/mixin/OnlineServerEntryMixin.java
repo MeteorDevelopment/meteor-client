@@ -107,7 +107,7 @@ public class OnlineServerEntryMixin {
             int width = 10;
             int height = 10;
 
-            graphics.blit(GuiPipeline.TEXTURED, MeteorClient.identifier("textures/cloud.png"), i, thisServerEntry.getY() + yOffset, 0, 0, width, height, 32, 32);
+            graphics.blit(GuiPipeline.TEXTURED, MeteorClient.identifier("textures/cloud.png"), i, thisServerEntry.getY() + yOffset, 0f, 0f, width, height, 32, 32, 32, 32);
 
             if (mouseX >= i && mouseX <= i + width && mouseY >= thisServerEntry.getY() + yOffset && mouseY <= thisServerEntry.getY() + height + yOffset) {
                 graphics.setTooltipForNextFrame(Component.literal("Server synced"), mouseX, mouseY);
