@@ -8,7 +8,7 @@ package meteordevelopment.meteorclient.commands.commands;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 public class TeleportCommand extends Command {
     public TeleportCommand() {
@@ -16,7 +16,7 @@ public class TeleportCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
         builder
             .then(argument("posX", IntegerArgumentType.integer())
                 .then(argument("posY", IntegerArgumentType.integer())

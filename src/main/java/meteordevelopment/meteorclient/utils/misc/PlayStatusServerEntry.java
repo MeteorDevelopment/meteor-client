@@ -15,7 +15,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.server.LanServer;
 import net.minecraft.network.chat.Component;
 
@@ -36,7 +37,7 @@ public class PlayStatusServerEntry extends ServerSelectionList.NetworkServerEntr
 
         mc.execute(() -> {
             // could not use the STEVE_HEAD of PlayerHeadUtils as after a server list refresh it loses its texture
-            mc.getTextureManager().register(MeteorClient.identifier(this.serverData.getMotd().toLowerCase()), new PlayerHeadTexture());
+            registerHead(new PlayerHeadTexture());
         });
 
         MeteorExecutor.execute(() -> {
@@ -48,14 +49,21 @@ public class PlayStatusServerEntry extends ServerSelectionList.NetworkServerEntr
                         headTexture = new PlayerHeadTexture(PlayerHeadTexture.downloadHead(skinUrl, true));
                     } catch (IOException _) {
                     }
-                    mc.getTextureManager().register(MeteorClient.identifier(this.serverData.getMotd().toLowerCase()), headTexture);
+                    registerHead(headTexture);
                 });
             }
         });
     }
 
+    private void registerHead(PlayerHeadTexture headTexture) {
+        mc.getTextureManager().registerProvider(
+            MeteorClient.identifier(this.serverData.getMotd().toLowerCase()),
+            new ExternalTextureProvider(headTexture, (identifier, path) -> {})
+        );
+    }
+
     @Override
-    public void extractContent(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final boolean hovered, final float a) {
+    public void extractContent(final GuiGraphicsExtractor graphics, final boolean hovered) {
         graphics.text(this.minecraft.font, this.title, getContentX() + 32 + 3, getContentY() + 1, -1);
         graphics.text(this.minecraft.font, Component.literal("Playing as " + this.serverData.getMotd()), getContentX() + 32 + 3, getContentY() + 12, -8355712);
         if (this.minecraft.options.hideServerAddress) {
@@ -64,7 +72,7 @@ public class PlayStatusServerEntry extends ServerSelectionList.NetworkServerEntr
             graphics.text(this.minecraft.font, this.serverData.getAddress(), getContentX() + 32 + 3, getContentY() + 12 + 11, -13619152);
         }
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, MeteorClient.identifier(this.serverData.getMotd().toLowerCase()), getContentX(), getContentY(), 0, 0, 32, 32, 32, 32);
+        graphics.blit(GuiPipeline.TEXTURED, MeteorClient.identifier(this.serverData.getMotd().toLowerCase()), getContentX(), getContentY(), 0, 0, 32, 32, 32, 32);
     }
 
     @Override

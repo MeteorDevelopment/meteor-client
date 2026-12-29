@@ -211,7 +211,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         ServerSelectionList selectionList = ((JoinMultiplayerScreenAccessor) this).meteor$getServerSelectionList();
         if (selectionList == null) return;
 
-        selectionList.visible = !loading;
+        selectionList.setVisible(!loading);
         selectionList.active = !loading;
     }
 

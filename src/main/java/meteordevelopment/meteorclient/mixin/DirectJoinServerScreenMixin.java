@@ -26,7 +26,7 @@ public class DirectJoinServerScreenMixin extends Screen {
     @Inject(method = "init", at = @At("TAIL"))
     private void onInit(CallbackInfo info) {
         this.addRenderableWidget(
-            new Button.Builder(Component.literal("Use last"), button -> ((DirectJoinServerScreenAccessor) this).getIpEdit().setValue(this.minecraft.options.lastMpIp))
+            Button.builder(Component.literal("Use last"), button -> ((DirectJoinServerScreenAccessor) this).getIpEdit().setValue(this.minecraft.options.lastMpIp))
                 .pos(this.width / 2 + 104, 116)
                 .size(50, 20)
                 .build()

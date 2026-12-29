@@ -15,7 +15,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -94,10 +94,12 @@ public class OnlineServerEntryMixin {
     }
 
     @Inject(method = "extractContent", at = @At("TAIL"))
-    private void onExtractContent(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final boolean hovered, final float a, CallbackInfo ci) {
+    private void onExtractContent(final GuiGraphicsExtractor graphics, final boolean hovered, CallbackInfo ci) {
         if (!ServerSync.get().enabled) return;
 
         var thisServerEntry = ((ServerSelectionList.OnlineServerEntry) (Object) this);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
 
         if (((ISyncedServerData) this.serverData).meteor$getId() != null) {
             int i = thisServerEntry.getContentX() + thisServerEntry.getContentWidth() - 10 - 5;
@@ -105,7 +107,7 @@ public class OnlineServerEntryMixin {
             int width = 10;
             int height = 10;
 
-            graphics.blit(RenderPipelines.GUI_TEXTURED, MeteorClient.identifier("textures/cloud.png"), i, thisServerEntry.getY() + yOffset, width, height, width, height, width, height);
+            graphics.blit(GuiPipeline.TEXTURED, MeteorClient.identifier("textures/cloud.png"), i, thisServerEntry.getY() + yOffset, 0, 0, width, height, 32, 32);
 
             if (mouseX >= i && mouseX <= i + width && mouseY >= thisServerEntry.getY() + yOffset && mouseY <= thisServerEntry.getY() + height + yOffset) {
                 graphics.setTooltipForNextFrame(Component.literal("Server synced"), mouseX, mouseY);

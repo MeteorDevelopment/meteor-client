@@ -14,7 +14,7 @@ import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 public class PlayStatusSeparatorEntry extends ServerSelectionList.LANHeader {
 
     @Override
-    public void extractContent(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final boolean hovered, final float a) {
+    public void extractContent(final GuiGraphicsExtractor graphics, final boolean hovered) {
         var posX = getContentX();
         var posY = getContentY() + getContentHeight() / 2;
 
