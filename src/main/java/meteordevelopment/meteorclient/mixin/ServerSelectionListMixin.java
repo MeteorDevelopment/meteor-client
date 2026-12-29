@@ -21,6 +21,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 @Mixin(ServerSelectionList.class)
@@ -39,19 +41,23 @@ public class ServerSelectionListMixin extends ObjectSelectionList<ServerSelectio
 
         MeteorExecutor.execute(() -> {
             var playStatusEntries = PlayStatus.get().fetchPlayStatusEntries();
-            if (playStatusEntries.length == 0) return;
 
-            var separatorEntry = new PlayStatusSeparatorEntry();
             synchronized (this) {
-                this.addEntryToTop(separatorEntry);
-            }
+                for (var entry : new ArrayList<>(this.children())) {
+                    if (entry instanceof PlayStatusSeparatorEntry || entry instanceof PlayStatusServerEntry) {
+                        this.removeEntry(entry);
+                    }
+                }
 
-            for (int i = playStatusEntries.length - 1; i >= 0; i--) {
-                if (playStatusEntries[i].playerName.equals(mc.player != null ? mc.player.getName().getString() : null))
-                    continue;
+                if (playStatusEntries.length == 0) return;
 
-                var entry = new PlayStatusServerEntry(this.screen, new LanServer(playStatusEntries[i].playerName, playStatusEntries[i].server), playStatusEntries[i].name);
-                synchronized (this) {
+                this.addEntryToTop(new PlayStatusSeparatorEntry());
+
+                for (int i = playStatusEntries.length - 1; i >= 0; i--) {
+                    if (playStatusEntries[i].playerName.equals(mc.player != null ? mc.player.getName().getString() : null))
+                        continue;
+
+                    var entry = new PlayStatusServerEntry(this.screen, new LanServer(playStatusEntries[i].playerName, playStatusEntries[i].server), playStatusEntries[i].name);
                     this.addEntryToTop(entry);
                 }
             }
