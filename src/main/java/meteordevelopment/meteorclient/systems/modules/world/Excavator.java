@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.systems.modules.world;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.Settings;
 import baritone.api.utils.BetterBlockPos;
 import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
@@ -24,6 +25,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public class Excavator extends Module {
     private final IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+    private final Settings baritoneSettings = BaritoneAPI.getSettings();
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgRendering = settings.createGroup("Rendering");
 
@@ -39,6 +41,13 @@ public class Excavator extends Module {
     private final Setting<Boolean> logSelection = sgGeneral.add(new BoolSetting.Builder()
         .name("log-selection")
         .description("Logs the selection coordinates to the chat.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
+        .name("rotate")
+        .description("Rotates the camera toward blocks while excavating.")
         .defaultValue(true)
         .build()
     );
@@ -81,15 +90,49 @@ public class Excavator extends Module {
     private Status status = Status.SEL_START;
     private BetterBlockPos start, end;
 
+    private boolean previousFreeLook;
+    private boolean previousBlockFreeLook;
+    private boolean rotationSettingsOverridden;
+
     public Excavator() {
         super(Categories.World, "excavator", "Excavate a selection area.");
     }
 
     @Override
     public void onDeactivate() {
-        baritone.getSelectionManager().removeSelection(baritone.getSelectionManager().getLastSelection());
-        if (baritone.getBuilderProcess().isActive()) baritone.getPathingBehavior().cancelEverything();
-        status = Status.SEL_START;
+        try {
+            baritone.getSelectionManager().removeSelection(baritone.getSelectionManager().getLastSelection());
+        } finally {
+            try {
+                if (baritone.getBuilderProcess().isActive()) baritone.getPathingBehavior().cancelEverything();
+            } finally {
+                restoreRotationSettings();
+                status = Status.SEL_START;
+            }
+        }
+    }
+
+    private void applyRotationSettings() {
+        if (rotationSettingsOverridden) return;
+
+        previousFreeLook = baritoneSettings.freeLook.value;
+        previousBlockFreeLook = baritoneSettings.blockFreeLook.value;
+        rotationSettingsOverridden = true;
+
+        if (rotate.get()) {
+            baritoneSettings.blockFreeLook.value = false;
+        } else {
+            baritoneSettings.freeLook.value = true;
+            baritoneSettings.blockFreeLook.value = true;
+        }
+    }
+
+    private void restoreRotationSettings() {
+        if (!rotationSettingsOverridden) return;
+
+        baritoneSettings.freeLook.value = previousFreeLook;
+        baritoneSettings.blockFreeLook.value = previousBlockFreeLook;
+        rotationSettingsOverridden = false;
     }
 
     @EventHandler
@@ -124,6 +167,7 @@ public class Excavator extends Module {
                 info("End corner set: (%d, %d, %d)".formatted(end.x, end.y, end.z));
             }
             baritone.getSelectionManager().addSelection(start, end);
+            applyRotationSettings();
             baritone.getBuilderProcess().clearArea(start, end);
         }
     }
@@ -134,6 +178,8 @@ public class Excavator extends Module {
             if (!(mc.hitResult instanceof BlockHitResult result)) return;
             event.renderer.box(result.getBlockPos(), sideColor.get(), lineColor.get(), shapeMode.get(), 0);
         } else if (status == Status.WORKING && !baritone.getBuilderProcess().isActive()) {
+            restoreRotationSettings();
+
             if (keepActive.get()) {
                 baritone.getSelectionManager().removeSelection(baritone.getSelectionManager().getLastSelection());
                 status = Status.SEL_START;
