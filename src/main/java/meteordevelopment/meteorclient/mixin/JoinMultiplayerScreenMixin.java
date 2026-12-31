@@ -5,6 +5,8 @@
 
 package meteordevelopment.meteorclient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.mixininterface.IServerListAdditionalMethods;
@@ -244,6 +246,17 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         localServersToDelete.forEach(this.servers::remove);
 
         this.servers.save();
+    }
+
+    @WrapOperation(method = "addServerCallback", at = @At(
+        value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/ServerData;copyNameIconFrom(Lnet/minecraft/client/multiplayer/ServerData;)V"
+    ))
+    private void copySyncIdToUnhiddenServer(ServerData savedServer, ServerData addedServer, Operation<Void> original) {
+        original.call(savedServer, addedServer);
+
+        UUID id = ((ISyncedServerData) addedServer).meteor$getId();
+        if (id != null) ((ISyncedServerData) savedServer).meteor$setId(id);
     }
 
     @Inject(method = "editServerCallback", at = @At(
