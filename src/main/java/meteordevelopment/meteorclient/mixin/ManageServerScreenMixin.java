@@ -9,7 +9,6 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import meteordevelopment.meteorclient.mixininterface.ISyncedServerData;
 import meteordevelopment.meteorclient.systems.friends.ServerSync;
 import meteordevelopment.meteorclient.utils.misc.SyncedServerInfo;
-import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
@@ -40,7 +39,7 @@ public class ManageServerScreenMixin extends Screen {
     private ServerData serverData;
 
     @Unique
-    private Boolean syncWithServer = false;
+    private boolean syncWithServer;
 
     protected ManageServerScreenMixin(final Screen lastScreen, final Component title, final BooleanConsumer callback, final ServerData serverData) {
         super(title);
@@ -56,12 +55,7 @@ public class ManageServerScreenMixin extends Screen {
         );
 
         if (ServerSync.get().enabled) {
-            this.syncWithServer = this.serverData != null && ((ISyncedServerData) this.serverData).meteor$getId() != null;
-
-
-
-            // if this is already true, it means that the server is already synced which cannot be changed except by removing the server
-            if (this.syncWithServer) {
+            if (((ISyncedServerData) this.serverData).meteor$getId() != null) {
                 var syncedText = "✅ Synced";
                 this.addRenderableWidget(
                     new StringWidget(
@@ -96,18 +90,23 @@ public class ManageServerScreenMixin extends Screen {
         this.nameEdit.setMaxLength(1000);
     }
 
-    @Inject(method = "onAdd", at = @At("HEAD"))
+    @Inject(method = "onAdd", at = @At(
+        value = "INVOKE",
+        target = "Lit/unimi/dsi/fastutil/booleans/BooleanConsumer;accept(Z)V"
+    ))
     private void onAddAndClose(CallbackInfo info) {
-        if (!ServerSync.get().enabled) return;
+        ServerSync sync = ServerSync.get();
+        if (!sync.enabled) return;
 
-        if (this.syncWithServer) {
-            if (((ISyncedServerData) this.serverData).meteor$getId() == null) {
-                ((ISyncedServerData) this.serverData).meteor$setId(UUID.randomUUID());
-            }
+        ISyncedServerData syncedData = (ISyncedServerData) this.serverData;
+        UUID id = syncedData.meteor$getId();
+        if (id == null && !this.syncWithServer) return;
 
-            MeteorExecutor.execute(() -> ServerSync.get().addOrUpdateServer(new SyncedServerInfo(((ISyncedServerData) this.serverData).meteor$getId(), this.serverData.name, this.serverData.ip)));
-        } else {
-            ((ISyncedServerData) this.serverData).meteor$setId(null);
+        if (id == null) {
+            id = UUID.randomUUID();
+            syncedData.meteor$setId(id);
         }
+
+        sync.addOrUpdateServer(new SyncedServerInfo(id, this.serverData.name, this.serverData.ip));
     }
 }

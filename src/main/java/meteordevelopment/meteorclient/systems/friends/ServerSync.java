@@ -15,11 +15,21 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 import static meteordevelopment.meteorclient.MeteorClient.LOG;
 
 public class ServerSync extends System<ServerSync> {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+
+    // Keep refreshes behind any cloud writes queued by the screen callbacks.
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Meteor-Server-Sync");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public boolean enabled = false;
     public String server = "";
@@ -37,6 +47,10 @@ public class ServerSync extends System<ServerSync> {
 
     public static ServerSync get() {
         return Systems.get(ServerSync.class);
+    }
+
+    public void execute(Runnable task) {
+        this.executor.execute(task);
     }
 
     @Override
@@ -96,23 +110,27 @@ public class ServerSync extends System<ServerSync> {
     }
 
     public void addOrUpdateServer(SyncedServerInfo serverInfo) {
-        try {
-            Http.post(this.server + "/server")
-                .apiKey(this.apiKey)
-                .bodyJson(serverInfo)
-                .send();
-        } catch (Exception e) {
-            LOG.error(e.getMessage());
-        }
+        String endpoint = this.server + "/server";
+        String key = this.apiKey;
+        execute(() -> sendChange("save", () -> Http.post(endpoint).bodyJson(serverInfo), key));
     }
 
     public void removeServer(UUID id) {
+        String endpoint = this.server + "/server/" + id;
+        String key = this.apiKey;
+        execute(() -> sendChange("delete", () -> Http.delete(endpoint), key));
+    }
+
+    private void sendChange(String action, Supplier<Http.Request> request, String key) {
         try {
-            Http.delete(this.server + "/server/" + id)
-                .apiKey(this.apiKey)
-                .send();
+            int status = request.get()
+                .timeout(REQUEST_TIMEOUT)
+                .apiKey(key)
+                .exceptionHandler(e -> LOG.error("Failed to " + action + " synced server", e))
+                .sendResponse().statusCode();
+            if (status < 200 || status >= 300) LOG.warn("Failed to {} synced server: HTTP status {}", action, status);
         } catch (Exception e) {
-            LOG.error(e.getMessage());
+            LOG.error("Failed to " + action + " synced server", e);
         }
     }
 }

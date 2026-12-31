@@ -16,7 +16,6 @@ import meteordevelopment.meteorclient.systems.modules.player.NameProtect;
 import meteordevelopment.meteorclient.systems.proxies.Proxies;
 import meteordevelopment.meteorclient.systems.proxies.Proxy;
 import meteordevelopment.meteorclient.utils.misc.SyncedServerInfo;
-import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import meteordevelopment.meteorclient.utils.render.MeteorToast;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -45,6 +44,8 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 public abstract class JoinMultiplayerScreenMixin extends Screen {
     @Shadow
     private ServerList servers;
+    @Shadow
+    private ServerData editingServer;
     @Unique
     private int textColor1;
     @Unique
@@ -137,7 +138,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         String server = sync.server;
         String apiKey = sync.apiKey;
 
-        MeteorExecutor.execute(() -> {
+        sync.execute(() -> {
             Optional<SyncedServerInfo[]> response = sync.getServers(server, apiKey);
             mc.execute(() -> finishServerSync(requestId, sync, server, apiKey, response));
         });
@@ -180,7 +181,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         updateServers(response.get());
 
         ServerSelectionList selectionList = ((JoinMultiplayerScreenAccessor) this).meteor$getServerSelectionList();
-        if (selectionList != null) ((ServerSelectionListAccessor) selectionList).meteor$refreshEntries();
+        if (selectionList != null) selectionList.updateOnlineServers(this.servers);
 
         serverSyncLoading = false;
         setServerListLoading(false);
@@ -245,22 +246,24 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         this.servers.save();
     }
 
-    @Inject(
-        method = "deleteCallback",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V",
-            shift = At.Shift.BEFORE
-        )
-    )
-    private void onRemoveEntry(boolean result, CallbackInfo ci, @Local(name = "entry") ServerSelectionList.Entry entry) {
-        if (!ServerSync.get().enabled) return;
+    @Inject(method = "editServerCallback", at = @At(
+        value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/ServerList;save()V"
+    ))
+    private void onSaveEditedServer(boolean confirmed, CallbackInfo ci, @Local ServerData savedServer) {
+        ((ISyncedServerData) savedServer).meteor$setId(((ISyncedServerData) this.editingServer).meteor$getId());
+    }
 
-        if (result && entry instanceof ServerSelectionList.OnlineServerEntry onlineServerEntry) {
-            var serverData = onlineServerEntry.getServerData();
-            var syncedServerData = (ISyncedServerData) serverData;
-            MeteorExecutor.execute(() -> ServerSync.get().removeServer(syncedServerData.meteor$getId()));
-        }
+    @Inject(method = "deleteCallback", at = @At(
+        value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/ServerList;remove(Lnet/minecraft/client/multiplayer/ServerData;)V"
+    ))
+    private void onRemoveEntry(boolean confirmed, CallbackInfo ci, @Local ServerSelectionList.OnlineServerEntry entry) {
+        ServerSync sync = ServerSync.get();
+        if (!sync.enabled) return;
+
+        UUID id = ((ISyncedServerData) entry.getServerData()).meteor$getId();
+        if (id != null) sync.removeServer(id);
     }
 
     @Unique
