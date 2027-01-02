@@ -41,9 +41,7 @@ public class NameHistoryCommand extends Command {
                     .exceptionHandler(_ -> error("There was an error fetching that users name history."))
                     .sendJson(Name[].class);
 
-                if (history == null) {
-                    return;
-                } else if (history.length == 0) {
+                if (history == null || history.length == 0) {
                     error("There was an error fetching that users name history.");
                 }
 
