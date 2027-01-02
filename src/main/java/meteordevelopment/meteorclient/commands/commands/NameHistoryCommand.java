@@ -37,13 +37,13 @@ public class NameHistoryCommand extends Command {
                 PlayerInfo lookUpTarget = PlayerListEntryArgumentType.get(context);
                 UUID uuid = lookUpTarget.getProfile().id();
 
-                NameHistory history = Http.get("https://laby.net/api/v2/user/" + uuid + "/get-profile")
+                Name[] history = Http.get("https://laby.net/api/v3/user/" + uuid + "/names")
                     .exceptionHandler(_ -> error("There was an error fetching that users name history."))
-                    .sendJson(NameHistory.class);
+                    .sendJson(Name[].class);
 
                 if (history == null) {
                     return;
-                } else if (history.username_history == null || history.username_history.length == 0) {
+                } else if (history.length == 0) {
                     error("There was an error fetching that users name history.");
                 }
 
@@ -68,18 +68,19 @@ public class NameHistoryCommand extends Command {
 
                 info(initial.append(Component.literal(" Username History:").withStyle(ChatFormatting.GRAY)));
 
-                for (Name entry : history.username_history) {
+                for (Name entry : history) {
                     MutableComponent nameText = Component.literal(entry.name);
                     nameText.withStyle(ChatFormatting.AQUA);
 
+                    MutableComponent changedAt = null;
+                    MutableComponent lastSeen = null;
+
                     if (entry.changed_at != null && entry.changed_at.getTime() != 0) {
-                        MutableComponent changed = Component.literal("Changed at: ");
-                        changed.withStyle(ChatFormatting.GRAY);
+                        changedAt = Component.literal("Changed at: ");
+                        changedAt.withStyle(ChatFormatting.GRAY);
 
                         DateFormat formatter = new SimpleDateFormat("hh:mm:ss, dd/MM/yyyy");
-                        changed.append(Component.literal(formatter.format(entry.changed_at)).withStyle(ChatFormatting.WHITE));
-
-                        nameText.setStyle(nameText.getStyle().withHoverEvent(new HoverEvent.ShowText(changed)));
+                        changedAt.append(Component.literal(formatter.format(entry.changed_at)).withStyle(ChatFormatting.WHITE));
                     }
 
                     if (!entry.accurate) {
@@ -90,6 +91,30 @@ public class NameHistoryCommand extends Command {
                         nameText.append(text);
                     }
 
+                    if (entry.last_seen_at != null) {
+                        lastSeen = Component.literal("Last seen at: ");
+                        lastSeen.withStyle(ChatFormatting.GRAY);
+
+                        DateFormat formatter = new SimpleDateFormat("hh:mm:ss, dd/MM/yyyy");
+                        lastSeen.append(Component.literal(formatter.format(entry.last_seen_at)).withStyle(ChatFormatting.WHITE));
+                    }
+
+                    MutableComponent hoverText = null;
+                    if (changedAt != null) {
+                        hoverText = changedAt;
+                    }
+                    if (lastSeen != null) {
+                        if (hoverText == null) {
+                            hoverText = lastSeen;
+                        } else {
+                            hoverText.append("\n").append(lastSeen);
+                        }
+                    }
+
+                    if (hoverText != null) {
+                        nameText.setStyle(nameText.getStyle().withHoverEvent(new HoverEvent.ShowText(hoverText)));
+                    }
+
                     ChatUtils.sendMsg(nameText);
                 }
             });
@@ -98,13 +123,10 @@ public class NameHistoryCommand extends Command {
         }));
     }
 
-    private static class NameHistory {
-        public Name[] username_history;
-    }
-
     private static class Name {
         public String name;
         public Date changed_at;
         public boolean accurate;
+        public Date last_seen_at;
     }
 }
