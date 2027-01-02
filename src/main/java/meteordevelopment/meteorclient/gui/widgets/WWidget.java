@@ -13,6 +13,8 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
+import static meteordevelopment.meteorclient.MeteorClient.mc;
+
 public abstract class WWidget implements BaseWidget {
     public boolean visible = true;
     public GuiTheme theme;
@@ -120,6 +122,16 @@ public abstract class WWidget implements BaseWidget {
     }
 
     public void onMouseMoved(double mouseX, double mouseY, double lastMouseX, double lastMouseY) {
+    }
+
+    /** Updates hover state after widgets have moved underneath a stationary mouse. */
+    public void refreshMouseOver() {
+        // MouseHandler returns GUI scaled coordinates while widgets are laid out in window pixels
+        double scale = mc.getWindow().getGuiScale();
+        double mouseX = mc.mouseHandler.getScaledXPos(mc.getWindow()) * scale;
+        double mouseY = mc.mouseHandler.getScaledYPos(mc.getWindow()) * scale;
+
+        mouseMoved(mouseX, mouseY, mouseX, mouseY);
     }
 
     public boolean mouseScrolled(double amount) {

@@ -53,23 +53,33 @@ public class HudTab extends Tab {
             settingsContainer.add(theme.settings(hud.settings)).expandX().widget();
 
             add(theme.horizontalSeparator()).expandX();
+            addElementButtons();
 
+            add(theme.horizontalSeparator()).expandX();
+            addActiveRow();
+        }
+
+        private void addElementButtons() {
             WButton openEditor = add(theme.button("Edit")).expandX().widget();
             openEditor.action = () -> mc.gui.setScreen(new HudEditorScreen(theme));
 
             WHorizontalList buttons = add(theme.horizontalList()).expandX().widget();
-            buttons.add(theme.confirmedButton("Clear", "Confirm")).expandX().widget().action = hud::clear;
-            buttons.add(theme.confirmedButton("Reset to default elements", "Confirm")).expandX().widget().action = hud::resetToDefaultElements;
 
-            add(theme.horizontalSeparator()).expandX();
+            WButton clear = buttons.add(theme.confirmedButton("Clear", "Confirm")).expandX().widget();
+            clear.action = hud::clear;
 
-            WHorizontalList bottom = add(theme.horizontalList()).expandX().widget();
+            WButton resetElements = buttons.add(theme.confirmedButton("Reset to default elements", "Confirm")).expandX().widget();
+            resetElements.action = hud::resetToDefaultElements;
+        }
 
-            bottom.add(theme.label("Active: "));
-            WCheckbox active = bottom.add(theme.checkbox(hud.active)).expandCellX().widget();
+        private void addActiveRow() {
+            WHorizontalList row = add(theme.horizontalList()).expandX().widget();
+
+            row.add(theme.label("Active: "));
+            WCheckbox active = row.add(theme.checkbox(hud.active)).expandCellX().widget();
             active.action = () -> hud.active = active.checked;
 
-            WButton resetSettings = bottom.add(theme.button(GuiRenderer.RESET)).widget();
+            WButton resetSettings = row.add(theme.button(GuiRenderer.RESET)).widget();
             resetSettings.action = hud.settings::reset;
             resetSettings.tooltip = "Reset";
         }
