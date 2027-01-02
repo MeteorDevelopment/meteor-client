@@ -180,6 +180,7 @@
     "ScreenEffectRendererMixin",
     "ScreenMixin",
     "SectionBufferBuilderMixin",
+    "ServerGamePacketListenerImplMixin",
     "ServerboundMovePlayerPacketAccessor",
     "ServerboundMovePlayerPacketMixin",
     "ServerPlayerMixin",
