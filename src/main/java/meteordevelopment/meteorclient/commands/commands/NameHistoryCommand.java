@@ -20,12 +20,15 @@ import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.*;
 
 import java.net.URI;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.UUID;
 
 public class NameHistoryCommand extends Command {
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss, dd/MM/yyyy")
+        .withZone(ZoneId.systemDefault());
+
     public NameHistoryCommand() {
         super("name-history", "Provides a list of a players previous names from the laby.net api.", "history", "names");
     }
@@ -46,55 +49,53 @@ public class NameHistoryCommand extends Command {
                 }
 
                 String name = lookUpTarget.getProfile().name();
-                MutableComponent initial = Component.literal(name);
-                initial.append(Component.literal(name.endsWith("s") ? "'" : "'s"));
-
                 Color nameColor = PlayerUtils.getPlayerColor(mc.level.getPlayerByUUID(uuid), Utils.WHITE);
 
-                initial.setStyle(initial.getStyle()
-                    .withColor(TextColor.fromRgb(nameColor.getPacked()))
-                    .withClickEvent(new ClickEvent.OpenUrl(
-                            URI.create("https://laby.net/@" + name)
-                        )
-                    )
-                    .withHoverEvent(new HoverEvent.ShowText(
-                        Component.literal("View on laby.net")
-                            .withStyle(ChatFormatting.YELLOW)
-                            .withStyle(ChatFormatting.ITALIC)
-                    ))
-                );
+                MutableComponent initial = Component.literal(name + (name.endsWith("s") ? "'" : "'s"))
+                    .withStyle(style -> style
+                        .withColor(TextColor.fromRgb(nameColor.getPacked()))
+                        .withClickEvent(new ClickEvent.OpenUrl(URI.create("https://laby.net/@" + name)))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                            Component.literal("View on laby.net")
+                                .withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC)
+                        ))
+                    );
 
                 info(initial.append(Component.literal(" Username History:").withStyle(ChatFormatting.GRAY)));
 
                 for (Name entry : history) {
-                    MutableComponent nameText = Component.literal(entry.name);
-                    nameText.withStyle(ChatFormatting.AQUA);
-
+                    MutableComponent nameText = Component.literal(entry.name).withStyle(ChatFormatting.AQUA);
                     MutableComponent changedAt = null;
                     MutableComponent lastSeen = null;
 
                     if (entry.changed_at != null && entry.changed_at.getTime() != 0) {
-                        changedAt = Component.literal("Changed at: ");
-                        changedAt.withStyle(ChatFormatting.GRAY);
-
-                        DateFormat formatter = new SimpleDateFormat("hh:mm:ss, dd/MM/yyyy");
-                        changedAt.append(Component.literal(formatter.format(entry.changed_at)).withStyle(ChatFormatting.WHITE));
+                        changedAt = Component.literal("Changed at: ")
+                            .withStyle(ChatFormatting.GRAY)
+                            .append(
+                                Component.literal(DATE_FORMATTER.format(entry.changed_at.toInstant()))
+                                    .withStyle(ChatFormatting.WHITE)
+                            );
                     }
 
                     if (!entry.accurate) {
-                        MutableComponent text = Component.literal("*").withStyle(ChatFormatting.WHITE);
-
-                        text.setStyle(text.getStyle().withHoverEvent(new HoverEvent.ShowText(Component.literal("This name history entry is not accurate according to laby.net"))));
-
-                        nameText.append(text);
+                        nameText.append(
+                            Component.literal("*")
+                                .withStyle(ChatFormatting.WHITE)
+                                .withStyle(style -> style.withHoverEvent(
+                                    new HoverEvent.ShowText(
+                                        Component.literal("This name history entry is not accurate according to laby.net")
+                                    )
+                                ))
+                        );
                     }
 
                     if (entry.last_seen_at != null) {
-                        lastSeen = Component.literal("Last seen at: ");
-                        lastSeen.withStyle(ChatFormatting.GRAY);
-
-                        DateFormat formatter = new SimpleDateFormat("hh:mm:ss, dd/MM/yyyy");
-                        lastSeen.append(Component.literal(formatter.format(entry.last_seen_at)).withStyle(ChatFormatting.WHITE));
+                        lastSeen = Component.literal("Last seen at: ")
+                            .withStyle(ChatFormatting.GRAY)
+                            .append(
+                                Component.literal(DATE_FORMATTER.format(entry.last_seen_at.toInstant()))
+                                    .withStyle(ChatFormatting.WHITE)
+                            );
                     }
 
                     MutableComponent hoverText = null;
@@ -121,6 +122,7 @@ public class NameHistoryCommand extends Command {
         }));
     }
 
+    /// API defined at [Laby.net Names API](https://laby.net/docs/rest#endpoint-names)
     private static class Name {
         public String name;
         public Date changed_at;
