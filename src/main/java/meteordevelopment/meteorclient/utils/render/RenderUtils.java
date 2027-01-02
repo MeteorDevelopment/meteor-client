@@ -5,7 +5,8 @@
 
 package meteordevelopment.meteorclient.utils.render;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -24,7 +25,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 
-import java.util.List;
+import java.util.Iterator;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -33,7 +34,11 @@ public class RenderUtils {
     public static final Matrix4f projection = new Matrix4f();
 
     private static final Pool<RenderBlock> renderBlockPool = new Pool<>(RenderBlock::new);
-    private static final List<RenderBlock> renderBlocks = new ObjectArrayList<>();
+    private static final Long2ObjectOpenHashMap<RenderBlock> renderBlocks = new Long2ObjectOpenHashMap<>();
+
+    private static final Matrix4f inverseProjection = new Matrix4f();
+    private static final Matrix4f inverseView = new Matrix4f();
+    private static final Vector4f screenCenter = new Vector4f();
 
     private RenderUtils() {
     }
@@ -74,49 +79,44 @@ public class RenderUtils {
     public static void updateScreenCenter(Matrix4fc projection, Matrix4fc view) {
         RenderUtils.projection.set(projection);
 
-        Matrix4f invProjection = new Matrix4f(projection).invert();
-        Matrix4f invView = new Matrix4f(view).invert();
+        projection.invert(inverseProjection);
+        view.invert(inverseView);
 
-        Vector4f center4 = new Vector4f(0, 0, 0, 1).mul(invProjection).mul(invView);
-        center4.div(center4.w);
+        screenCenter.set(0, 0, 0, 1).mul(inverseProjection).mul(inverseView);
+        screenCenter.div(screenCenter.w);
 
         Vec3 camera = mc.gameRenderer.mainCamera().position();
-        center = new Vec3(camera.x + center4.x, camera.y + center4.y, camera.z + center4.z);
+        center = new Vec3(camera.x + screenCenter.x, camera.y + screenCenter.y, camera.z + screenCenter.z);
     }
 
     public static void renderTickingBlock(BlockPos blockPos, Color sideColor, Color lineColor, ShapeMode shapeMode, int excludeDir, int duration, boolean fade, boolean shrink) {
-        // Ensure there aren't multiple fading blocks in one pos
-        renderBlocks.removeIf(next -> {
-            if (next.pos.equals(blockPos)) {
-                renderBlockPool.free(next);
-                return true;
-            } else {
-                return false;
-            }
-        });
+        long positionKey = blockPos.asLong();
 
-        renderBlocks.add(renderBlockPool.get().set(blockPos, sideColor, lineColor, shapeMode, excludeDir, duration, fade, shrink));
+        RenderBlock previous = renderBlocks.remove(positionKey);
+        if (previous != null) renderBlockPool.free(previous);
+
+        renderBlocks.put(positionKey, renderBlockPool.get().set(blockPos, sideColor, lineColor, shapeMode, excludeDir, duration, fade, shrink));
     }
 
     @EventHandler
     private static void onTick(TickEvent.Pre event) {
         if (renderBlocks.isEmpty()) return;
 
-        renderBlocks.removeIf(next -> {
-            next.tick();
+        Iterator<RenderBlock> iterator = renderBlocks.values().iterator();
+        while (iterator.hasNext()) {
+            RenderBlock renderBlock = iterator.next();
+            renderBlock.tick();
 
-            if (next.ticks <= 0) {
-                renderBlockPool.free(next);
-                return true;
-            } else {
-                return false;
+            if (renderBlock.ticks <= 0) {
+                iterator.remove();
+                renderBlockPool.free(renderBlock);
             }
-        });
+        }
     }
 
     @EventHandler
     private static void onRender(Render3DEvent event) {
-        renderBlocks.forEach(block -> block.render(event));
+        for (RenderBlock renderBlock : renderBlocks.values()) renderBlock.render(event);
     }
 
     public static class RenderBlock {
@@ -137,8 +137,8 @@ public class RenderUtils {
             this.excludeDir = excludeDir;
             this.fade = fade;
             this.shrink = shrink;
-            this.ticks = duration;
-            this.duration = duration;
+            this.duration = Math.max(1, duration);
+            this.ticks = this.duration;
 
             return this;
         }
@@ -153,7 +153,7 @@ public class RenderUtils {
             double x1 = pos.getX(), y1 = pos.getY(), z1 = pos.getZ(),
                 x2 = pos.getX() + 1, y2 = pos.getY() + 1, z2 = pos.getZ() + 1;
 
-            double d = (double) (ticks - event.tickDelta) / duration;
+            double d = Math.clamp((double) (ticks - event.tickDelta) / duration, 0, 1);
 
             if (fade) {
                 sideColor.a = (int) (sideColor.a * d);
