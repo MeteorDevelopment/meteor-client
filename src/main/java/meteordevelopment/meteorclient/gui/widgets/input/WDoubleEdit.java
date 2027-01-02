@@ -5,6 +5,7 @@
 
 package meteordevelopment.meteorclient.gui.widgets.input;
 
+import meteordevelopment.meteorclient.gui.utils.CharFilter;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 
 import java.util.Locale;
@@ -23,6 +24,17 @@ public class WDoubleEdit extends WHorizontalList {
     public Runnable actionOnRelease;
 
     private WTextBox textBox;
+    private final CharFilter charFilter = new CharFilter() {
+        @Override
+        public boolean filter(String text, char c) {
+            return WDoubleEdit.this.filter(text, c);
+        }
+
+        @Override
+        public boolean isValidPaste(String text) {
+            return !text.equals("-");
+        }
+    };
     private WSlider slider;
 
     public WDoubleEdit(double value, double min, double max, double sliderMin, double sliderMax, int decimalPlaces, boolean noSlider) {
@@ -38,7 +50,7 @@ public class WDoubleEdit extends WHorizontalList {
 
     @Override
     public void init() {
-        textBox = add(theme.textBox(valueString(), this::filter)).minWidth(75).widget();
+        textBox = add(theme.textBox(valueString(), charFilter)).minWidth(75).widget();
 
         if (noSlider) {
             add(theme.button("+")).widget().action = () -> setButton(get() + 1);
@@ -100,12 +112,12 @@ public class WDoubleEdit extends WHorizontalList {
             validate = false;
         } else if (c == '.' && !text.contains(".")) {
             good = true;
-            if (text.isEmpty()) validate = false;
+            if (text.isEmpty() || text.equals("-")) validate = false;
         } else good = Character.isDigit(c);
 
         if (good && validate) {
             try {
-                Double.parseDouble(text + c);
+                Double.parseDouble(WTextBox.insertAtCursor(text, textBox.cursor, c));
             } catch (NumberFormatException _) {
                 good = false;
             }
