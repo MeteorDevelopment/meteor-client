@@ -126,7 +126,7 @@ public class AutoEXP extends Module {
                     InvUtils.move().from(exp.slot()).toHotbar(slot.get() - 1);
                 }
 
-                Rotations.rotate(mc.player.getYRot(), 90, () -> {
+                Rotations.rotateGcd(mc.player.getYRot(), 90, () -> {
                     if (exp.getHand() != null) {
                         mc.gameMode.useItem(mc.player, exp.getHand());
                     } else {

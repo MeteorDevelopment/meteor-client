@@ -354,7 +354,7 @@ public class KillAura extends Module {
         }
 
         if (rotation.get() == RotationMode.Always) {
-            Rotations.rotate(Rotations.getYaw(primary), Rotations.getPitch(primary), 30, this::attackTargets);
+            Rotations.rotateGcd(Rotations.getYaw(primary), Rotations.getPitch(primary), 30, this::attackTargets);
         } else {
             attackTargets();
         }
@@ -462,7 +462,7 @@ public class KillAura extends Module {
 
         for (Entity target : targets) {
             if (rotation.get() == RotationMode.OnHit) {
-                Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target), 30, () -> attack(target));
+                Rotations.rotateGcd(Rotations.getYaw(target), Rotations.getPitch(target), 30, () -> attack(target));
             } else {
                 attack(target);
             }

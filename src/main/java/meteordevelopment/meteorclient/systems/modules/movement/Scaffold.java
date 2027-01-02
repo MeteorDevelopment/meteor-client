@@ -311,7 +311,7 @@ public class Scaffold extends Module {
 
         if (item.getHand() == null && !autoSwitch.get()) return false;
 
-        if (BlockUtils.place(bp, item, rotate.get(), 50, renderSwing.get(), true)) {
+        if (BlockUtils.placeGcd(bp, item, rotate.get(), 50, renderSwing.get(), true)) {
             // Render block if was placed
             if (render.get())
                 RenderUtils.renderTickingBlock(bp.immutable(), sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);

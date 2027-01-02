@@ -33,6 +33,7 @@ public class Rotations {
     private static final List<Rotation> rotations = new ArrayList<>();
     private static float preYaw, prePitch;
     public static float serverYaw, serverPitch;
+    private static boolean serverRotationInitialized;
 
     private static Rotation lastRotation;
     private static int lastRotationTimer;
@@ -56,7 +57,55 @@ public class Rotations {
         rotations.clear();
         lastRotation = null;
         lastRotationTimer = 0;
+        serverRotationInitialized = false;
+        serverYaw = serverPitch = 0;
         rotating = false;
+    }
+
+    /** Quantizes a yaw delta against the previous server rotation. */
+    public static float applyGcd(float rotation, float previousRotation, float sensitivity) {
+        return quantizeRotation(rotation, previousRotation, sensitivity, true);
+    }
+
+    private static float applyGcdPitch(float rotation, float previousRotation, float sensitivity) {
+        return quantizeRotation(rotation, previousRotation, sensitivity, false);
+    }
+
+    private static float quantizeRotation(float rotation, float previousRotation, float sensitivity, boolean wrapDelta) {
+        if (!Float.isFinite(rotation)) return previousRotation;
+        if (!Float.isFinite(previousRotation) || !Float.isFinite(sensitivity)) return rotation;
+
+        double clampedSensitivity = Mth.clamp(sensitivity, 0.0f, 1.0f);
+        double f = clampedSensitivity * 0.6 + 0.2;
+        double gcd = f * f * f * 1.2;
+
+        double delta = rotation - previousRotation;
+        if (wrapDelta) delta = Mth.wrapDegrees((float) delta);
+        if (!Double.isFinite(delta)) return previousRotation;
+
+        double quantizedDelta = Math.round(delta / gcd) * gcd;
+        float result = (float) (previousRotation + quantizedDelta);
+        return wrapDelta ? Mth.wrapDegrees(result) : result;
+    }
+
+    public static void rotateGcd(double yaw, double pitch, int priority, boolean clientSide, Runnable callback) {
+        rotate(new Rotation(yaw, pitch, priority, callback, true));
+    }
+
+    public static void rotateGcd(double yaw, double pitch, int priority, Runnable callback) {
+        rotateGcd(yaw, pitch, priority, false, callback);
+    }
+
+    public static void rotateGcd(double yaw, double pitch, Runnable callback) {
+        rotateGcd(yaw, pitch, 0, false, callback);
+    }
+
+    public static void rotateGcd(double yaw, double pitch, int priority) {
+        rotateGcd(yaw, pitch, priority, false, null);
+    }
+
+    public static void rotateGcd(double yaw, double pitch) {
+        rotateGcd(yaw, pitch, 0, false, null);
     }
 
     // Rotation Setup
@@ -106,6 +155,7 @@ public class Rotations {
     private static void setServerRotation(float yaw, float pitch) {
         serverYaw = yaw;
         serverPitch = pitch;
+        serverRotationInitialized = true;
     }
 
     @EventHandler(priority = EventPriority.LOWEST - 700)
@@ -132,6 +182,7 @@ public class Rotations {
 
             // Set the first rotation early so movefix inputs get applied correctly.
             Rotation first = queue.get(0);
+            quantizeRotationIfNeeded(first);
             setServerRotation(first.yaw, first.pitch);
 
             rotations.addAll(queue);
@@ -152,7 +203,14 @@ public class Rotations {
 
     @EventHandler
     private static void onSendMovementPacketsPost(SendMovementPacketsEvent.Post event) {
-        if (rotations.isEmpty()) return;
+        if (rotations.isEmpty()) {
+            if (mc.player != null && mc.getCameraEntity() == mc.player && lastRotation == null) {
+                serverYaw = mc.player.getYRot();
+                serverPitch = mc.player.getXRot();
+                serverRotationInitialized = true;
+            }
+            return;
+        }
 
         if (movementCorrection() != Correction.Client) {
             setClientRotation(preYaw, prePitch);
@@ -176,6 +234,7 @@ public class Rotations {
         // All subsequent rotations require a packet sent
         for (int i = 1; i < rotations.size(); i++) {
             Rotation rotation = rotations.get(i);
+            quantizeRotationIfNeeded(rotation);
             setServerRotation(rotation.yaw, rotation.pitch);
             setClientRotation(rotation.yaw, rotation.pitch);
             rotation.sendPacket();
@@ -195,6 +254,25 @@ public class Rotations {
         }
 
         rotations.clear();
+    }
+
+    private static void quantizeRotationIfNeeded(Rotation rotation) {
+        if (!rotation.gcd) return;
+
+        if (!serverRotationInitialized) {
+            serverYaw = mc.player.getYRot();
+            serverPitch = mc.player.getXRot();
+            serverRotationInitialized = true;
+        }
+
+        float sensitivity = mc.options.sensitivity().get().floatValue();
+        rotation.yaw = applyGcd(rotation.yaw, serverYaw, sensitivity);
+        rotation.pitch = Mth.clamp(
+            applyGcdPitch(Mth.clamp(rotation.pitch, -90.0f, 90.0f), serverPitch, sensitivity),
+            -90.0f,
+            90.0f
+        );
+        rotation.gcd = false;
     }
 
     // Utilities
@@ -346,12 +424,18 @@ public class Rotations {
         public float yaw, pitch;
         public int priority;
         public Runnable callback;
+        public boolean gcd;
 
         public Rotation(double yaw, double pitch, int priority, Runnable callback) {
+            this(yaw, pitch, priority, callback, false);
+        }
+
+        public Rotation(double yaw, double pitch, int priority, Runnable callback, boolean gcd) {
             this.yaw = (float) yaw;
             this.pitch = (float) pitch;
             this.priority = priority;
             this.callback = callback;
+            this.gcd = gcd;
         }
 
         public void sendPacket() {

@@ -366,8 +366,12 @@ public class Surround extends Module {
     }
 
     private boolean place(BlockPos placePos, FindItemResult block) {
+        // Treat an outstanding placement as scheduled so crystal protection does not run
+        // while the server is still processing the block placement.
+        if (BlockUtils.isPendingPlacement(placePos)) return true;
+
         // Attempt to place
-        boolean placed = BlockUtils.place(placePos, block, rotate.get(), 100, swing.get(), true);
+        boolean placed = BlockUtils.placeGcd(placePos, block, rotate.get(), 100, swing.get(), true);
 
         // Check if the block is being mined
         boolean beingMined = false;
@@ -393,7 +397,7 @@ public class Surround extends Module {
 
             for (Entity crystal : mc.level.getEntities((Entity) null, box, entityPredicate)) {
                 if (rotate.get()) {
-                    Rotations.rotate(Rotations.getPitch(crystal), Rotations.getYaw(crystal), () -> {
+                    Rotations.rotateGcd(Rotations.getYaw(crystal), Rotations.getPitch(crystal), () -> {
                         mc.player.connection.send(new ServerboundAttackPacket(crystal.getId()));
                     });
                 } else {
