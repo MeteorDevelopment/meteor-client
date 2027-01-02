@@ -5,6 +5,9 @@
 
 package meteordevelopment.meteorclient.mixin;
 
+import com.google.common.collect.ImmutableMap;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
@@ -34,6 +37,13 @@ public abstract class GuiRendererMixin {
 
     @Unique
     private MeteorMcGuiRenderer guiRenderer;
+
+
+    @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/ImmutableMap$Builder;buildOrThrow()Lcom/google/common/collect/ImmutableMap;", remap = false))
+    private <K, V> ImmutableMap<K, V> init$allowDuplicateRenderers(ImmutableMap.Builder<K, V> builder, Operation<ImmutableMap<K, V>> original) {
+        if ((GuiRenderer) (Object) this instanceof MeteorMcGuiRenderer) return builder.buildKeepingLast();
+        return original.call(builder);
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void init$meteor(GuiRenderState renderState, FeatureRenderDispatcher featureRenderDispatcher, List<PictureInPictureRenderer<?>> pictureInPictureRenderers, CallbackInfo ci) {
