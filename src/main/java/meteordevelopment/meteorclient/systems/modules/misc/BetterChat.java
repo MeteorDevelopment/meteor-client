@@ -35,13 +35,17 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -407,6 +411,13 @@ public class BetterChat extends Module {
 
     public GuiMessage.Line line;
 
+    // Name -> PlayerSkin
+    private final Map<String, PlayerSkin> skinCache = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, PlayerSkin> eldest) {
+            return size() > 500;
+        }
+    };
 
     /**
      * Registers a custom player head to render based on a message prefix
@@ -461,32 +472,35 @@ public class BetterChat extends Module {
             }
         }
 
-        // Player
-        GameProfile sender = getSender(line, text);
-        if (sender == null) return;
+        // Player skin
+        PlayerSkin skin = getSkin(line, text);
+        if (skin == null) return;
 
-        PlayerInfo entry = mc.getConnection().getPlayerInfo(sender.id());
-        if (entry == null) return;
-
-        PlayerFaceExtractor.extractRenderState(graphics, entry.getSkin(), 0, y, 8, color);
+        PlayerFaceExtractor.extractRenderState(graphics, skin, 0, y, 8, color);
     }
 
-    private GameProfile getSender(IGuiMessage line, String text) {
+    private @Nullable PlayerSkin getSkin(IGuiMessage line, String text) {
         GameProfile sender = line.meteor$getSender();
+        String name = null;
 
-        // If the packet did not contain a sender field then try to get the sender from the message
-        if (sender == null) {
+        if (sender != null) name = sender.name();
+        else {
+            // If the packet did not contain a sender field then try to get the sender from the message
             Matcher usernameMatcher = usernameRegex.matcher(text);
-
-            if (usernameMatcher.matches()) {
-                String username = usernameMatcher.group(1);
-
-                PlayerInfo entry = mc.getConnection().getPlayerInfo(username);
-                if (entry != null) sender = entry.getProfile();
-            }
+            if (usernameMatcher.matches()) name = usernameMatcher.group(1);
         }
 
-        return sender;
+        if (name == null) return null;
+
+        PlayerInfo entry = mc.getConnection().getPlayerInfo(name);
+
+        if (entry != null) {
+            PlayerSkin skin = entry.getSkin();
+            skinCache.put(name, skin);
+            return skin;
+        }
+
+        return skinCache.get(name); // Try from cache
     }
 
     // Timestamps
